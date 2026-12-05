@@ -1,3 +1,4 @@
+import type { RefObject } from "react";
 import {
   AlertCircleIcon,
   ArrowRightIcon,
@@ -29,6 +30,7 @@ interface RequestInputCardProps {
   analysisError: AnalysisErrorState | null;
   submissionNotice: string | null;
   isAnalyzing: boolean;
+  textareaRef?: RefObject<HTMLTextAreaElement | null>;
 }
 
 export function RequestInputCard({
@@ -42,6 +44,7 @@ export function RequestInputCard({
   analysisError,
   submissionNotice,
   isAnalyzing,
+  textareaRef,
 }: RequestInputCardProps) {
   const charCount = value.length;
   const isOverLimit = charCount > MAX_REQUEST_CHARACTERS;
@@ -51,17 +54,17 @@ export function RequestInputCard({
   return (
     <section
       aria-labelledby="request-input-heading"
-      className="rounded-2xl border border-slate-200 bg-white p-5 shadow-xs sm:p-6"
+      className="brief-surface rounded-2xl p-5 sm:p-6"
     >
       <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
         <div>
           <h2
             id="request-input-heading"
-            className="text-base font-semibold text-slate-900"
+            className="text-base font-semibold text-[#F5F7FF]"
           >
             Client Request Input
           </h2>
-          <p className="mt-0.5 text-sm text-slate-500">
+          <p className="mt-0.5 text-sm text-[#A6B1C9]">
             Paste an email, chat transcript, or discovery note to analyze
             requirements and verify supporting evidence.
           </p>
@@ -71,7 +74,7 @@ export function RequestInputCard({
           type="button"
           onClick={onInsertExample}
           disabled={isAnalyzing}
-          className="inline-flex items-center gap-2 self-start rounded-lg border border-indigo-200 bg-indigo-50/70 px-3.5 py-2 text-xs font-semibold text-indigo-700 transition hover:bg-indigo-100/80 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-indigo-600 disabled:cursor-not-allowed disabled:opacity-50 cursor-pointer sm:self-auto"
+          className="inline-flex items-center gap-2 self-start rounded-xl border border-[#27C6D9]/35 bg-[#27C6D9]/12 px-3.5 py-2 text-xs font-semibold text-[#98ECF5] transition hover:border-[#27C6D9]/60 hover:bg-[#27C6D9]/20 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#27C6D9] disabled:cursor-not-allowed disabled:opacity-50 cursor-pointer sm:self-auto"
         >
           <SparklesIcon className="h-3.5 w-3.5" />
           <span>Insert Example Request</span>
@@ -83,6 +86,7 @@ export function RequestInputCard({
           Client project request
         </label>
         <textarea
+          ref={textareaRef}
           id="client-request-textarea"
           rows={7}
           value={value}
@@ -93,20 +97,20 @@ export function RequestInputCard({
           aria-describedby={
             validationError ? "request-validation-error" : "request-char-counter"
           }
-          className={`block w-full resize-y rounded-xl border bg-slate-50/60 px-4 py-3 text-sm leading-relaxed text-slate-900 placeholder:text-slate-400 transition focus:bg-white focus:outline-none focus:ring-2 disabled:cursor-not-allowed disabled:opacity-70 ${
+          className={`block w-full resize-y rounded-xl border bg-[#0B1020]/90 px-4 py-3.5 text-sm leading-relaxed text-[#F5F7FF] placeholder:text-[#A6B1C9]/60 transition focus:bg-[#0B1020] focus:outline-none focus:ring-2 disabled:cursor-not-allowed disabled:opacity-70 ${
             hasError || isOverLimit
-              ? "border-rose-300 focus:border-rose-500 focus:ring-rose-500/20"
-              : "border-slate-200 focus:border-indigo-500 focus:ring-indigo-500/20"
+              ? "border-rose-400/55 focus:border-rose-400 focus:ring-rose-500/25"
+              : "border-white/15 focus:border-[#7657F6] focus:ring-[#7657F6]/30"
           }`}
         />
       </div>
 
-      <div className="mt-3 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+      <div className="mt-3.5 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
         <div className="flex items-center gap-3">
           <span
             id="request-char-counter"
             className={`text-xs font-medium tabular-nums ${
-              isOverLimit ? "text-rose-600" : "text-slate-500"
+              isOverLimit ? "text-rose-300" : "text-[#A6B1C9]"
             }`}
           >
             {charCount.toLocaleString()} / {MAX_REQUEST_CHARACTERS.toLocaleString()}{" "}
@@ -119,9 +123,9 @@ export function RequestInputCard({
             type="button"
             onClick={onClear}
             disabled={!hasContent || isAnalyzing}
-            className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3.5 py-2 text-sm font-medium text-slate-700 transition hover:bg-slate-50 hover:text-slate-900 disabled:cursor-not-allowed disabled:opacity-50 cursor-pointer"
+            className="inline-flex items-center gap-1.5 rounded-xl border border-white/15 bg-[#111A30] px-3.5 py-2 text-sm font-medium text-[#A6B1C9] transition hover:border-white/25 hover:bg-white/10 hover:text-[#F5F7FF] disabled:cursor-not-allowed disabled:opacity-50 cursor-pointer"
           >
-            <TrashIcon className="h-4 w-4 text-slate-400" />
+            <TrashIcon className="h-4 w-4 text-[#A6B1C9]" />
             <span>Clear</span>
           </button>
 
@@ -129,7 +133,7 @@ export function RequestInputCard({
             type="button"
             onClick={onAnalyze}
             disabled={isAnalyzing}
-            className="inline-flex items-center gap-2 rounded-lg bg-indigo-600 px-5 py-2 text-sm font-semibold text-white shadow-xs transition hover:bg-indigo-700 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-indigo-600 disabled:cursor-not-allowed disabled:opacity-60 cursor-pointer"
+            className="inline-flex items-center gap-2 rounded-xl bg-gradient-to-r from-[#7657F6] to-[#5648DF] px-5 py-2.5 text-sm font-semibold text-[#F5F7FF] shadow-lg shadow-[#7657F6]/25 ring-1 ring-white/15 transition hover:from-[#8366FA] hover:to-[#6557E8] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#27C6D9] disabled:cursor-not-allowed disabled:opacity-60 cursor-pointer"
           >
             {isAnalyzing ? (
               <>
@@ -150,9 +154,9 @@ export function RequestInputCard({
         <div
           id="request-validation-error"
           role="alert"
-          className="mt-4 flex items-start gap-2.5 rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-800"
+          className="mt-4 flex items-start gap-2.5 rounded-xl border border-rose-400/35 bg-rose-500/12 px-4 py-3 text-sm text-rose-200"
         >
-          <AlertCircleIcon className="mt-0.5 h-4 w-4 shrink-0 text-rose-600" />
+          <AlertCircleIcon className="mt-0.5 h-4 w-4 shrink-0 text-rose-300" />
           <span>{validationError}</span>
         </div>
       )}
@@ -161,10 +165,10 @@ export function RequestInputCard({
         <div
           id="request-api-error"
           role="alert"
-          className="mt-4 flex flex-col gap-3 rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-900 sm:flex-row sm:items-center sm:justify-between"
+          className="mt-4 flex flex-col gap-3 rounded-xl border border-rose-400/35 bg-rose-500/12 px-4 py-3 text-sm text-rose-100 sm:flex-row sm:items-center sm:justify-between"
         >
           <div className="flex items-start gap-2.5">
-            <AlertCircleIcon className="mt-0.5 h-4 w-4 shrink-0 text-rose-600" />
+            <AlertCircleIcon className="mt-0.5 h-4 w-4 shrink-0 text-rose-300" />
             <span>{analysisError.message}</span>
           </div>
 
@@ -173,7 +177,7 @@ export function RequestInputCard({
               type="button"
               onClick={onRetry}
               disabled={isAnalyzing}
-              className="inline-flex shrink-0 items-center gap-1.5 self-start rounded-lg border border-rose-300 bg-white px-3 py-1.5 text-xs font-semibold text-rose-800 transition hover:bg-rose-100 disabled:opacity-50 cursor-pointer sm:self-auto"
+              className="inline-flex shrink-0 items-center gap-1.5 self-start rounded-lg border border-rose-300/40 bg-rose-500/20 px-3 py-1.5 text-xs font-semibold text-rose-100 transition hover:bg-rose-500/30 disabled:opacity-50 cursor-pointer sm:self-auto"
             >
               <RefreshIcon className="h-3.5 w-3.5" />
               <span>Retry</span>
@@ -185,9 +189,9 @@ export function RequestInputCard({
       {!validationError && !analysisError && submissionNotice && (
         <div
           role="status"
-          className="mt-4 flex items-start gap-2.5 rounded-xl border border-emerald-200 bg-emerald-50/80 px-4 py-3 text-sm text-emerald-950"
+          className="mt-4 flex items-start gap-2.5 rounded-xl border border-emerald-400/35 bg-emerald-500/12 px-4 py-3 text-sm text-emerald-100"
         >
-          <CheckCircleIcon className="mt-0.5 h-4 w-4 shrink-0 text-emerald-600" />
+          <CheckCircleIcon className="mt-0.5 h-4 w-4 shrink-0 text-emerald-300" />
           <span>{submissionNotice}</span>
         </div>
       )}

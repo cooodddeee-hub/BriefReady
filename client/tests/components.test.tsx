@@ -5,6 +5,12 @@ import { renderToStaticMarkup } from "react-dom/server";
 import type { AnalyzeResponse, QuestionsResponse } from "@briefready/shared";
 import { AnalysisWorkspace } from "../src/components/AnalysisWorkspace.js";
 import { ClarificationQuestionsSection } from "../src/components/ClarificationQuestionsSection.js";
+import { FeatureCards } from "../src/components/FeatureCards.js";
+import {
+  INTRO_STORAGE_KEY,
+  IntroSplash,
+  readIntroSeen,
+} from "../src/components/IntroSplash.js";
 import { RequestInputCard } from "../src/components/RequestInputCard.js";
 
 const SAMPLE_ANALYSIS: AnalyzeResponse = {
@@ -276,5 +282,35 @@ describe("ClarificationQuestionsSection", () => {
     );
     assert.match(errorHtml, /Failed to generate clarification questions\./);
     assert.match(errorHtml, />Retry</);
+  });
+});
+
+describe("IntroSplash & FeatureCards", () => {
+  it("renders CodeAstra India 2026 splash content safely when forceVisible is set and defaults hidden in Node SSR", () => {
+    assert.equal(readIntroSeen(), true);
+    assert.equal(INTRO_STORAGE_KEY, "briefready_intro_seen_v1");
+
+    const hiddenHtml = renderToStaticMarkup(createElement(IntroSplash));
+    assert.equal(hiddenHtml, "");
+
+    const visibleHtml = renderToStaticMarkup(
+      createElement(IntroSplash, { forceVisible: true }),
+    );
+    assert.match(visibleHtml, /Welcome to CodeAstra India 2026/);
+    assert.match(visibleHtml, /Team S8UL/);
+    assert.match(visibleHtml, /BriefReady/);
+    assert.match(
+      visibleHtml,
+      /Turn Unclear Requests Into Clear Project Plans\./,
+    );
+    assert.match(visibleHtml, /Skip intro/);
+  });
+
+  it("renders updated product feature highlights including PDF & DOCX exports", () => {
+    const html = renderToStaticMarkup(createElement(FeatureCards));
+    assert.match(html, /Evidence-Based Analysis/);
+    assert.match(html, /Clarification Questions/);
+    assert.match(html, /Editable Project Briefs/);
+    assert.match(html, /PDF &amp; DOCX Exports/);
   });
 });

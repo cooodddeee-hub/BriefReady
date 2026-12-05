@@ -1,1 +1,155 @@
 @import "tailwindcss";
+
+:root {
+  color-scheme: dark;
+  --br-bg-main: #0B1020;
+  --br-bg-secondary: #111A30;
+  --br-bg-card: #151F38;
+  --br-accent-violet: #7657F6;
+  --br-accent-cyan: #27C6D9;
+  --br-text-main: #F5F7FF;
+  --br-text-muted: #A6B1C9;
+  --br-border-subtle: rgba(166, 177, 201, 0.16);
+}
+
+html {
+  background-color: #0B1020;
+  color: #F5F7FF;
+  scroll-behavior: smooth;
+}
+
+/* Architectural subtle background grid masked toward edges */
+.brief-grid-bg {
+  background-image:
+    linear-gradient(to right, rgba(166, 177, 201, 0.06) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(166, 177, 201, 0.06) 1px, transparent 1px);
+  background-size: 48px 48px;
+  mask-image: radial-gradient(ellipse 80% 60% at 50% 10%, #000 35%, transparent 100%);
+  -webkit-mask-image: radial-gradient(ellipse 80% 60% at 50% 10%, #000 35%, transparent 100%);
+}
+
+/* Interactive surface depth */
+.brief-surface {
+  background: linear-gradient(
+    180deg,
+    rgba(25, 37, 67, 0.72) 0%,
+    rgba(21, 31, 56, 0.92) 100%
+  );
+  border: 1px solid rgba(166, 177, 201, 0.16);
+  box-shadow:
+    0 20px 45px -24px rgba(4, 8, 22, 0.85),
+    inset 0 1px 0 0 rgba(245, 247, 255, 0.06);
+}
+
+.brief-card-3d {
+  transition:
+    transform 280ms cubic-bezier(0.22, 1, 0.36, 1),
+    border-color 220ms ease,
+    box-shadow 280ms ease;
+}
+
+@media (min-width: 768px) and (hover: hover) {
+  .brief-card-3d:hover {
+    transform: perspective(1000px) translateY(-3px) rotateX(1deg);
+    border-color: rgba(118, 87, 246, 0.42);
+    box-shadow:
+      0 24px 50px -22px rgba(4, 8, 22, 0.95),
+      0 0 0 1px rgba(39, 198, 217, 0.16),
+      inset 0 1px 0 0 rgba(245, 247, 255, 0.1);
+  }
+}
+
+@keyframes brief-splash-glow {
+  0%,
+  100% {
+    transform: translate3d(-4%, -2%, 0) scale(1);
+    opacity: 0.72;
+  }
+  50% {
+    transform: translate3d(4%, 3%, 0) scale(1.06);
+    opacity: 0.92;
+  }
+}
+
+@keyframes brief-prism-float {
+  0%,
+  100% {
+    transform: perspective(900px) translateY(0px) rotateX(6deg) rotateY(-8deg);
+  }
+  50% {
+    transform: perspective(900px) translateY(-8px) rotateX(11deg) rotateY(8deg);
+  }
+}
+
+@keyframes brief-orbit-spin {
+  0% {
+    transform: rotateX(64deg) rotateZ(0deg);
+  }
+  100% {
+    transform: rotateX(64deg) rotateZ(360deg);
+  }
+}
+
+@keyframes brief-progress-fill {
+  0% {
+    transform: scaleX(0.06);
+  }
+  65% {
+    transform: scaleX(0.78);
+  }
+  100% {
+    transform: scaleX(1);
+  }
+}
+
+@keyframes brief-hero-float {
+  0%,
+  100% {
+    transform: translate3d(0, 0, 0) rotate(0deg);
+  }
+  50% {
+    transform: translate3d(0, -10px, 0) rotate(3deg);
+  }
+}
+
+.animate-brief-splash-glow {
+  animation: brief-splash-glow 6s ease-in-out infinite;
+}
+
+.animate-brief-prism {
+  animation: brief-prism-float 3.2s ease-in-out infinite;
+}
+
+.animate-brief-orbit {
+  animation: brief-orbit-spin 8s linear infinite;
+}
+
+.animate-brief-progress {
+  transform-origin: left center;
+  animation: brief-progress-fill 1.85s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+.animate-brief-hero-float {
+  animation: brief-hero-float 7s ease-in-out infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+
+  .brief-card-3d,
+  .brief-card-3d:hover {
+    transition: none;
+    transform: none;
+  }
+
+  .animate-brief-splash-glow,
+  .animate-brief-prism,
+  .animate-brief-orbit,
+  .animate-brief-progress,
+  .animate-brief-hero-float {
+    animation: none !important;
+    transform: none !important;
+  }
+}

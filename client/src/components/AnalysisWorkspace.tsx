@@ -51,32 +51,34 @@ function QuotedRequirementCard({
   accent: "confirmed" | "unclear";
 }) {
   const cardBorder =
-    accent === "confirmed" ? "border-emerald-200/80" : "border-amber-200/80";
+    accent === "confirmed"
+      ? "border-emerald-400/25 hover:border-emerald-400/45"
+      : "border-amber-400/25 hover:border-amber-400/45";
   const quoteBorder =
-    accent === "confirmed" ? "border-emerald-300" : "border-amber-300";
+    accent === "confirmed" ? "border-emerald-400" : "border-amber-400";
 
   return (
     <article
-      className={`rounded-xl border ${cardBorder} bg-slate-50/60 p-4 space-y-2.5`}
+      className={`brief-card-3d rounded-xl border ${cardBorder} bg-[#0E162B]/90 p-4 space-y-2.5`}
     >
       <div className="flex flex-wrap items-start justify-between gap-2">
-        <h4 className="text-sm font-semibold text-slate-900">{item.title}</h4>
+        <h4 className="text-sm font-semibold text-[#F5F7FF]">{item.title}</h4>
         <PriorityBadge priority={item.priority} />
       </div>
 
-      <p className="text-xs leading-relaxed text-slate-600">
+      <p className="text-xs leading-relaxed text-[#A6B1C9]">
         {item.description}
       </p>
 
       <blockquote
-        className={`border-l-2 ${quoteBorder} bg-white px-3 py-2 text-xs italic text-slate-700 rounded-r-lg`}
+        className={`border-l-2 ${quoteBorder} bg-[#151F38]/85 px-3 py-2 text-xs italic text-[#E7ECFF] rounded-r-lg`}
       >
         &ldquo;{item.evidence}&rdquo;
       </blockquote>
 
       <div className="flex items-center justify-between pt-0.5">
-        <span className="inline-flex items-center gap-1 text-[11px] font-medium text-emerald-700">
-          <CheckCircleIcon className="h-3.5 w-3.5 text-emerald-600" />
+        <span className="inline-flex items-center gap-1 text-[11px] font-medium text-emerald-300">
+          <CheckCircleIcon className="h-3.5 w-3.5 text-emerald-400" />
           <span>
             {item.verified ? "Verified quote" : "Unverified"}
           </span>
@@ -88,23 +90,23 @@ function QuotedRequirementCard({
 
 function MissingRequirementCard({ item }: { item: MissingRequirement }) {
   return (
-    <article className="rounded-xl border border-rose-200/80 bg-slate-50/60 p-4 space-y-2.5">
+    <article className="brief-card-3d rounded-xl border border-rose-400/25 bg-[#0E162B]/90 p-4 space-y-2.5 hover:border-rose-400/45">
       <div className="flex flex-wrap items-start justify-between gap-2">
-        <h4 className="text-sm font-semibold text-slate-900">{item.title}</h4>
+        <h4 className="text-sm font-semibold text-[#F5F7FF]">{item.title}</h4>
         <PriorityBadge priority={item.priority} />
       </div>
 
-      <p className="text-xs leading-relaxed text-slate-600">
+      <p className="text-xs leading-relaxed text-[#A6B1C9]">
         {item.description}
       </p>
 
-      <div className="rounded-lg border border-slate-200 bg-white px-3 py-2 text-xs text-slate-500">
+      <div className="rounded-lg border border-white/10 bg-[#151F38]/75 px-3 py-2 text-xs text-[#A6B1C9]">
         Evidence: None (absent from original request)
       </div>
 
       <div className="pt-0.5">
-        <span className="inline-flex items-center gap-1 text-[11px] font-medium text-rose-700">
-          <AlertCircleIcon className="h-3.5 w-3.5 text-rose-600" />
+        <span className="inline-flex items-center gap-1 text-[11px] font-medium text-rose-300">
+          <AlertCircleIcon className="h-3.5 w-3.5 text-rose-400" />
           <span>Missing from request</span>
         </span>
       </div>
@@ -119,34 +121,36 @@ function UnverifiedReviewCard({ item }: { item: UnverifiedRequirement }) {
       : "Flagged for human review: the quoted text could not be matched verbatim in the original request, so this finding was excluded from verified requirements.";
 
   return (
-    <article className="rounded-xl border border-amber-300 bg-white p-4 space-y-2.5">
+    <article className="rounded-xl border border-amber-400/35 bg-[#0E162B]/95 p-4 space-y-2.5">
       <div className="flex flex-wrap items-start justify-between gap-2">
         <div className="space-y-1">
-          <h4 className="text-sm font-semibold text-slate-900">{item.title}</h4>
-          <p className="text-[11px] font-medium text-slate-500">
+          <h4 className="text-sm font-semibold text-[#F5F7FF]">{item.title}</h4>
+          <p className="text-[11px] font-medium text-[#A6B1C9]">
             AI proposed classification:{" "}
-            <span className="uppercase">{item.originalClassification}</span>
+            <span className="uppercase text-[#F5F7FF]">
+              {item.originalClassification}
+            </span>
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-1.5">
           <PriorityBadge priority={item.priority} />
-          <span className="inline-flex items-center rounded-full border border-amber-300 bg-amber-50 px-2 py-0.5 text-[11px] font-semibold text-amber-900">
+          <span className="inline-flex items-center rounded-full border border-amber-400/40 bg-amber-500/15 px-2.5 py-0.5 text-[11px] font-semibold text-amber-200">
             Unverified — Needs Review
           </span>
         </div>
       </div>
 
-      <p className="text-xs leading-relaxed text-slate-600">
+      <p className="text-xs leading-relaxed text-[#A6B1C9]">
         {item.description}
       </p>
 
-      <div className="rounded-lg border border-amber-200 bg-amber-50/70 px-3 py-2 text-xs text-amber-950">
+      <div className="rounded-lg border border-amber-400/30 bg-amber-500/10 px-3 py-2.5 text-xs text-amber-100">
         {item.evidence ? (
           <p className="italic">Returned quote: &ldquo;{item.evidence}&rdquo;</p>
         ) : (
           <p>Returned quote: None provided</p>
         )}
-        <p className="mt-1 font-medium text-amber-900">{reasonText}</p>
+        <p className="mt-1 font-medium text-amber-200">{reasonText}</p>
       </div>
     </article>
   );
@@ -199,19 +203,22 @@ export function AnalysisWorkspace({
     >
       <div className="flex flex-col gap-2 sm:flex-row sm:items-end sm:justify-between">
         <div>
+          <span className="text-[11px] font-semibold uppercase tracking-[0.18em] text-[#27C6D9]">
+            Deterministic Verification
+          </span>
           <h2
             id="analysis-workspace-heading"
-            className="text-lg font-semibold tracking-tight text-slate-900"
+            className="mt-1 text-lg font-semibold tracking-tight text-[#F5F7FF]"
           >
             Analysis Workspace
           </h2>
-          <p className="mt-0.5 text-sm text-slate-500">
+          <p className="mt-0.5 text-sm text-[#A6B1C9]">
             AI-extracted requirements verified deterministically against the
             original client request.
           </p>
         </div>
 
-        <span className="inline-flex items-center self-start rounded-full border border-slate-200 bg-white px-3 py-1 text-xs font-medium text-slate-600 sm:self-auto">
+        <span className="inline-flex items-center self-start rounded-full border border-white/15 bg-[#151F38] px-3 py-1 text-xs font-medium text-[#A6B1C9] sm:self-auto">
           {statusPillText}
         </span>
       </div>
@@ -220,14 +227,14 @@ export function AnalysisWorkspace({
         <div
           role="status"
           aria-live="polite"
-          className="flex items-center gap-3 rounded-2xl border border-indigo-200 bg-indigo-50/70 px-5 py-4 text-sm text-indigo-950"
+          className="flex items-center gap-3 rounded-2xl border border-[#7657F6]/40 bg-[#7657F6]/15 px-5 py-4 text-sm text-[#F5F7FF]"
         >
-          <LoaderIcon className="h-5 w-5 shrink-0 text-indigo-600 animate-spin" />
+          <LoaderIcon className="h-5 w-5 shrink-0 text-[#27C6D9] animate-spin" />
           <div>
             <p className="font-semibold">
               Analyzing client request and verifying evidence quotes...
             </p>
-            <p className="mt-0.5 text-xs text-indigo-800">
+            <p className="mt-0.5 text-xs text-[#A6B1C9]">
               Checking confirmed, unclear, and missing requirements against the
               exact source text.
             </p>
@@ -241,14 +248,14 @@ export function AnalysisWorkspace({
           {/* Evidence Verification Panel */}
           <section
             aria-labelledby="evidence-verification-heading"
-            className="rounded-2xl border border-slate-200 bg-white p-5"
+            className="brief-surface rounded-2xl p-5"
           >
             <div className="flex items-center justify-between gap-2">
               <div className="flex items-center gap-2">
-                <ShieldCheckIcon className="h-4 w-4 text-indigo-600" />
+                <ShieldCheckIcon className="h-4 w-4 text-[#27C6D9]" />
                 <h3
                   id="evidence-verification-heading"
-                  className="text-sm font-semibold text-slate-900"
+                  className="text-sm font-semibold text-[#F5F7FF]"
                 >
                   Evidence Verification
                 </h3>
@@ -257,8 +264,8 @@ export function AnalysisWorkspace({
               <span
                 className={`rounded-full border px-2.5 py-0.5 text-[11px] font-semibold ${
                   analysis.verification.requiresHumanReview
-                    ? "border-amber-200 bg-amber-50 text-amber-800"
-                    : "border-emerald-200 bg-emerald-50 text-emerald-700"
+                    ? "border-amber-400/35 bg-amber-500/15 text-amber-200"
+                    : "border-emerald-400/35 bg-emerald-500/15 text-emerald-200"
                 }`}
               >
                 {analysis.verification.requiresHumanReview
@@ -268,23 +275,23 @@ export function AnalysisWorkspace({
             </div>
 
             <div className="mt-4 grid grid-cols-2 gap-3">
-              <div className="rounded-xl border border-slate-200 bg-slate-50/70 p-3">
-                <p className="text-[11px] font-medium text-slate-500">
+              <div className="rounded-xl border border-white/10 bg-[#0E162B]/80 p-3">
+                <p className="text-[11px] font-medium text-[#A6B1C9]">
                   Verified Findings
                 </p>
-                <p className="mt-1 text-xl font-semibold tabular-nums text-slate-900">
+                <p className="mt-1 text-xl font-semibold tabular-nums text-[#F5F7FF]">
                   {analysis.verification.verifiedCount}
                 </p>
               </div>
-              <div className="rounded-xl border border-slate-200 bg-slate-50/70 p-3">
-                <p className="text-[11px] font-medium text-slate-500">
+              <div className="rounded-xl border border-white/10 bg-[#0E162B]/80 p-3">
+                <p className="text-[11px] font-medium text-[#A6B1C9]">
                   Needs Human Review
                 </p>
                 <p
                   className={`mt-1 text-xl font-semibold tabular-nums ${
                     analysis.verification.unverifiedCount > 0
-                      ? "text-amber-700"
-                      : "text-slate-900"
+                      ? "text-amber-300"
+                      : "text-[#F5F7FF]"
                   }`}
                 >
                   {analysis.verification.unverifiedCount}
@@ -292,12 +299,12 @@ export function AnalysisWorkspace({
               </div>
             </div>
 
-            <p className="mt-3 text-xs leading-relaxed text-slate-500">
+            <p className="mt-3 text-xs leading-relaxed text-[#A6B1C9]">
               AI classifications are cross-checked against the submitted request.
               Only findings backed by exact verbatim quotes appear as confirmed or
               unclear.
             </p>
-            <p className="mt-1.5 text-[11px] text-slate-400">
+            <p className="mt-1.5 text-[11px] text-[#A6B1C9]/75">
               Model: {analysis.meta.model}
               {analyzedRequest
                 ? ` • Source length: ${analyzedRequest.length.toLocaleString()} chars`
@@ -308,14 +315,14 @@ export function AnalysisWorkspace({
           {/* Coverage Summary Panel */}
           <section
             aria-labelledby="coverage-summary-heading"
-            className="rounded-2xl border border-slate-200 bg-white p-5"
+            className="brief-surface rounded-2xl p-5"
           >
             <div className="flex items-center justify-between gap-2">
               <div className="flex items-center gap-2">
-                <QuoteIcon className="h-4 w-4 text-indigo-600" />
+                <QuoteIcon className="h-4 w-4 text-[#7657F6]" />
                 <h3
                   id="coverage-summary-heading"
-                  className="text-sm font-semibold text-slate-900"
+                  className="text-sm font-semibold text-[#F5F7FF]"
                 >
                   Coverage Summary
                 </h3>
@@ -325,8 +332,8 @@ export function AnalysisWorkspace({
                 <span
                   className={`rounded-full border px-2.5 py-0.5 text-[11px] font-semibold ${
                     isCoverageComplete
-                      ? "border-emerald-200 bg-emerald-50 text-emerald-700"
-                      : "border-amber-200 bg-amber-50 text-amber-800"
+                      ? "border-emerald-400/35 bg-emerald-500/15 text-emerald-200"
+                      : "border-amber-400/35 bg-amber-500/15 text-amber-200"
                   }`}
                 >
                   {isCoverageComplete
@@ -334,7 +341,7 @@ export function AnalysisWorkspace({
                     : "Incomplete Coverage"}
                 </span>
               ) : (
-                <span className="rounded-full border border-slate-200 bg-slate-50 px-2.5 py-0.5 text-[11px] font-medium text-slate-600">
+                <span className="rounded-full border border-white/15 bg-[#111A30] px-2.5 py-0.5 text-[11px] font-medium text-[#A6B1C9]">
                   Unavailable
                 </span>
               )}
@@ -343,31 +350,31 @@ export function AnalysisWorkspace({
             {coverage ? (
               <div className="mt-4 space-y-3">
                 <div className="grid grid-cols-3 gap-2.5">
-                  <div className="rounded-xl border border-slate-200 bg-slate-50/70 p-3">
-                    <p className="text-[11px] font-medium text-slate-500">
+                  <div className="rounded-xl border border-white/10 bg-[#0E162B]/80 p-3">
+                    <p className="text-[11px] font-medium text-[#A6B1C9]">
                       Total Clauses
                     </p>
-                    <p className="mt-1 text-lg font-semibold tabular-nums text-slate-900">
+                    <p className="mt-1 text-lg font-semibold tabular-nums text-[#F5F7FF]">
                       {coverage.totalClauses}
                     </p>
                   </div>
-                  <div className="rounded-xl border border-slate-200 bg-slate-50/70 p-3">
-                    <p className="text-[11px] font-medium text-slate-500">
+                  <div className="rounded-xl border border-white/10 bg-[#0E162B]/80 p-3">
+                    <p className="text-[11px] font-medium text-[#A6B1C9]">
                       Covered
                     </p>
-                    <p className="mt-1 text-lg font-semibold tabular-nums text-emerald-700">
+                    <p className="mt-1 text-lg font-semibold tabular-nums text-emerald-300">
                       {coverage.coveredClauses}
                     </p>
                   </div>
-                  <div className="rounded-xl border border-slate-200 bg-slate-50/70 p-3">
-                    <p className="text-[11px] font-medium text-slate-500">
+                  <div className="rounded-xl border border-white/10 bg-[#0E162B]/80 p-3">
+                    <p className="text-[11px] font-medium text-[#A6B1C9]">
                       Uncovered
                     </p>
                     <p
                       className={`mt-1 text-lg font-semibold tabular-nums ${
                         coverage.uncoveredClauses.length > 0
-                          ? "text-amber-700"
-                          : "text-slate-900"
+                          ? "text-amber-300"
+                          : "text-[#F5F7FF]"
                       }`}
                     >
                       {coverage.uncoveredClauses.length}
@@ -378,27 +385,27 @@ export function AnalysisWorkspace({
                 {!isCoverageComplete ? (
                   <div
                     role="alert"
-                    className="rounded-xl border border-amber-300 bg-amber-50 p-3.5 text-xs text-amber-950"
+                    className="rounded-xl border border-amber-400/35 bg-amber-500/12 p-3.5 text-xs text-amber-100"
                   >
-                    <p className="font-semibold text-amber-900">
+                    <p className="font-semibold text-amber-200">
                       Incomplete coverage detected — review these uncovered
                       request clauses:
                     </p>
-                    <ul className="mt-1.5 list-disc space-y-1 pl-4 text-amber-900">
+                    <ul className="mt-1.5 list-disc space-y-1 pl-4 text-amber-100/90">
                       {coverage.uncoveredClauses.map((clause) => (
                         <li key={clause}>{clause}</li>
                       ))}
                     </ul>
                   </div>
                 ) : (
-                  <p className="text-xs text-slate-500">
+                  <p className="text-xs text-[#A6B1C9]">
                     All identified clauses in the client request are represented
                     by extracted findings.
                   </p>
                 )}
               </div>
             ) : (
-              <p className="mt-4 text-xs text-slate-500">
+              <p className="mt-4 text-xs text-[#A6B1C9]">
                 Coverage diagnostics were not returned for this response.
               </p>
             )}
@@ -411,21 +418,21 @@ export function AnalysisWorkspace({
         {/* Confirmed Requirements */}
         <section
           aria-labelledby="confirmed-requirements-heading"
-          className="flex flex-col rounded-2xl border border-slate-200 bg-white p-5"
+          className="brief-surface flex flex-col rounded-2xl p-5"
         >
           <div className="flex items-center justify-between gap-2">
             <div className="flex min-w-0 items-center gap-1.5">
               <span className="shrink-0">
-                <CheckCircleIcon className="h-4 w-4 text-emerald-600" />
+                <CheckCircleIcon className="h-4 w-4 text-emerald-400" />
               </span>
               <h3
                 id="confirmed-requirements-heading"
-                className="text-sm font-semibold text-slate-900"
+                className="text-sm font-semibold text-[#F5F7FF]"
               >
                 Confirmed Requirements
               </h3>
             </div>
-            <span className="shrink-0 rounded-full border border-emerald-200 bg-emerald-50 px-2 py-0.5 text-[11px] font-medium text-emerald-700">
+            <span className="shrink-0 rounded-full border border-emerald-400/35 bg-emerald-500/15 px-2.5 py-0.5 text-[11px] font-medium text-emerald-200">
               {analysis ? `${analysis.confirmed.length} Confirmed` : "Confirmed"}
             </span>
           </div>
@@ -441,16 +448,16 @@ export function AnalysisWorkspace({
                   />
                 ))
               ) : (
-                <div className="rounded-xl border border-dashed border-slate-200 bg-slate-50/70 p-4">
-                  <p className="text-xs leading-relaxed text-slate-500">
+                <div className="rounded-xl border border-dashed border-white/15 bg-[#0B1020]/50 p-4">
+                  <p className="text-xs leading-relaxed text-[#A6B1C9]">
                     No verified confirmed requirements were extracted from this
                     request.
                   </p>
                 </div>
               )
             ) : (
-              <div className="flex h-full items-center rounded-xl border border-dashed border-slate-200 bg-slate-50/70 p-4">
-                <p className="text-xs leading-relaxed text-slate-500">
+              <div className="flex h-full items-center rounded-xl border border-dashed border-white/15 bg-[#0B1020]/50 p-4">
+                <p className="text-xs leading-relaxed text-[#A6B1C9]">
                   Explicitly stated deliverables backed by exact source quotes
                   will be listed here after analysis.
                 </p>
@@ -462,21 +469,21 @@ export function AnalysisWorkspace({
         {/* Unclear Requirements */}
         <section
           aria-labelledby="unclear-requirements-heading"
-          className="flex flex-col rounded-2xl border border-slate-200 bg-white p-5"
+          className="brief-surface flex flex-col rounded-2xl p-5"
         >
           <div className="flex items-center justify-between gap-2">
             <div className="flex min-w-0 items-center gap-1.5">
               <span className="shrink-0">
-                <HelpCircleIcon className="h-4 w-4 text-amber-600" />
+                <HelpCircleIcon className="h-4 w-4 text-amber-400" />
               </span>
               <h3
                 id="unclear-requirements-heading"
-                className="text-sm font-semibold text-slate-900"
+                className="text-sm font-semibold text-[#F5F7FF]"
               >
                 Unclear Requirements
               </h3>
             </div>
-            <span className="shrink-0 rounded-full border border-amber-200 bg-amber-50 px-2 py-0.5 text-[11px] font-medium text-amber-800">
+            <span className="shrink-0 rounded-full border border-amber-400/35 bg-amber-500/15 px-2.5 py-0.5 text-[11px] font-medium text-amber-200">
               {analysis ? `${analysis.unclear.length} Unclear` : "Unclear"}
             </span>
           </div>
@@ -492,16 +499,16 @@ export function AnalysisWorkspace({
                   />
                 ))
               ) : (
-                <div className="rounded-xl border border-dashed border-slate-200 bg-slate-50/70 p-4">
-                  <p className="text-xs leading-relaxed text-slate-500">
+                <div className="rounded-xl border border-dashed border-white/15 bg-[#0B1020]/50 p-4">
+                  <p className="text-xs leading-relaxed text-[#A6B1C9]">
                     No verified unclear requirements were extracted from this
                     request.
                   </p>
                 </div>
               )
             ) : (
-              <div className="flex h-full items-center rounded-xl border border-dashed border-slate-200 bg-slate-50/70 p-4">
-                <p className="text-xs leading-relaxed text-slate-500">
+              <div className="flex h-full items-center rounded-xl border border-dashed border-white/15 bg-[#0B1020]/50 p-4">
+                <p className="text-xs leading-relaxed text-[#A6B1C9]">
                   Vague phrases, subjective goals, and conditional or future
                   requests will appear here.
                 </p>
@@ -513,21 +520,21 @@ export function AnalysisWorkspace({
         {/* Missing Requirements */}
         <section
           aria-labelledby="missing-requirements-heading"
-          className="flex flex-col rounded-2xl border border-slate-200 bg-white p-5"
+          className="brief-surface flex flex-col rounded-2xl p-5"
         >
           <div className="flex items-center justify-between gap-2">
             <div className="flex min-w-0 items-center gap-1.5">
               <span className="shrink-0">
-                <AlertCircleIcon className="h-4 w-4 text-rose-600" />
+                <AlertCircleIcon className="h-4 w-4 text-rose-400" />
               </span>
               <h3
                 id="missing-requirements-heading"
-                className="text-sm font-semibold text-slate-900"
+                className="text-sm font-semibold text-[#F5F7FF]"
               >
                 Missing Requirements
               </h3>
             </div>
-            <span className="shrink-0 rounded-full border border-rose-200 bg-rose-50 px-2 py-0.5 text-[11px] font-medium text-rose-700">
+            <span className="shrink-0 rounded-full border border-rose-400/35 bg-rose-500/15 px-2.5 py-0.5 text-[11px] font-medium text-rose-200">
               {analysis ? `${analysis.missing.length} Missing` : "Missing"}
             </span>
           </div>
@@ -539,15 +546,15 @@ export function AnalysisWorkspace({
                   <MissingRequirementCard key={item.id} item={item} />
                 ))
               ) : (
-                <div className="rounded-xl border border-dashed border-slate-200 bg-slate-50/70 p-4">
-                  <p className="text-xs leading-relaxed text-slate-500">
+                <div className="rounded-xl border border-dashed border-white/15 bg-[#0B1020]/50 p-4">
+                  <p className="text-xs leading-relaxed text-[#A6B1C9]">
                     No missing requirement gaps were reported for this request.
                   </p>
                 </div>
               )
             ) : (
-              <div className="flex h-full items-center rounded-xl border border-dashed border-slate-200 bg-slate-50/70 p-4">
-                <p className="text-xs leading-relaxed text-slate-500">
+              <div className="flex h-full items-center rounded-xl border border-dashed border-white/15 bg-[#0B1020]/50 p-4">
+                <p className="text-xs leading-relaxed text-[#A6B1C9]">
                   Essential technical, timeline, or operational details absent
                   from the request will appear here.
                 </p>
@@ -562,8 +569,8 @@ export function AnalysisWorkspace({
         aria-labelledby="needs-review-heading"
         className={`rounded-2xl border p-5 ${
           analysis && analysis.needsReview.length > 0
-            ? "border-amber-300 bg-amber-50/60"
-            : "border-slate-200 bg-white"
+            ? "border-amber-400/35 bg-amber-500/8"
+            : "brief-surface"
         }`}
       >
         <div className="flex flex-wrap items-center justify-between gap-2">
@@ -571,13 +578,13 @@ export function AnalysisWorkspace({
             <AlertCircleIcon
               className={`h-4 w-4 ${
                 analysis && analysis.needsReview.length > 0
-                  ? "text-amber-700"
-                  : "text-slate-500"
+                  ? "text-amber-300"
+                  : "text-[#A6B1C9]"
               }`}
             />
             <h3
               id="needs-review-heading"
-              className="text-sm font-semibold text-slate-900"
+              className="text-sm font-semibold text-[#F5F7FF]"
             >
               Needs Human Review
             </h3>
@@ -586,8 +593,8 @@ export function AnalysisWorkspace({
           <span
             className={`rounded-full border px-2.5 py-0.5 text-[11px] font-medium ${
               analysis && analysis.needsReview.length > 0
-                ? "border-amber-300 bg-amber-100 text-amber-900"
-                : "border-slate-200 bg-slate-50 text-slate-600"
+                ? "border-amber-400/40 bg-amber-500/15 text-amber-200"
+                : "border-white/15 bg-[#111A30] text-[#A6B1C9]"
             }`}
           >
             {analysis
@@ -605,16 +612,16 @@ export function AnalysisWorkspace({
                 ))}
               </div>
             ) : (
-              <div className="rounded-xl border border-dashed border-slate-200 bg-slate-50/70 p-4">
-                <p className="text-xs leading-relaxed text-slate-600">
+              <div className="rounded-xl border border-dashed border-white/15 bg-[#0B1020]/50 p-4">
+                <p className="text-xs leading-relaxed text-[#A6B1C9]">
                   No unverified findings. Every confirmed and unclear requirement
                   matched an exact quote from the original request.
                 </p>
               </div>
             )
           ) : (
-            <div className="rounded-xl border border-dashed border-slate-200 bg-slate-50/70 p-4">
-              <p className="text-xs leading-relaxed text-slate-500">
+            <div className="rounded-xl border border-dashed border-white/15 bg-[#0B1020]/50 p-4">
+              <p className="text-xs leading-relaxed text-[#A6B1C9]">
                 Any AI-classified item missing a verbatim source quote will be
                 isolated here for human review rather than marked as verified.
               </p>

@@ -56,15 +56,15 @@ const STATUS_BADGE_CONFIG: Record<
 > = {
   confirmed: {
     label: "Confirmed",
-    className: "border-emerald-200 bg-emerald-50 text-emerald-700",
+    className: "border-emerald-400/35 bg-emerald-500/15 text-emerald-200",
   },
   proposed: {
     label: "Proposed",
-    className: "border-indigo-200 bg-indigo-50 text-indigo-700",
+    className: "border-[#7657F6]/40 bg-[#7657F6]/18 text-[#D8CFFF]",
   },
   to_be_confirmed: {
     label: "To Be Confirmed",
-    className: "border-amber-200 bg-amber-50 text-amber-800",
+    className: "border-amber-400/35 bg-amber-500/15 text-amber-200",
   },
 };
 
@@ -72,7 +72,7 @@ export function BriefStatusBadge({ status }: { status: BriefItemStatus }) {
   const cfg = STATUS_BADGE_CONFIG[status];
   return (
     <span
-      className={`inline-flex items-center rounded-full border px-2 py-0.5 text-[11px] font-medium ${cfg.className}`}
+      className={`inline-flex items-center rounded-full border px-2.5 py-0.5 text-[11px] font-medium ${cfg.className}`}
     >
       {cfg.label}
     </span>
@@ -133,22 +133,22 @@ function EditableSectionList({
       <div className="flex flex-wrap items-center justify-between gap-2">
         <h4
           id={headingId}
-          className="text-xs font-semibold uppercase tracking-wider text-slate-500"
+          className="text-xs font-semibold uppercase tracking-[0.14em] text-[#A6B1C9]"
         >
           {title}
         </h4>
         <button
           type="button"
           onClick={handleAdd}
-          className="inline-flex items-center gap-1 rounded-md border border-slate-200 bg-white px-2.5 py-1 text-[11px] font-medium text-slate-700 transition hover:bg-slate-50 hover:text-slate-900 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-indigo-600 cursor-pointer"
+          className="inline-flex items-center gap-1 rounded-lg border border-white/15 bg-[#111A30] px-2.5 py-1 text-[11px] font-medium text-[#F5F7FF] transition hover:border-[#27C6D9]/45 hover:bg-white/10 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#27C6D9] cursor-pointer"
         >
-          <PlusIcon className="h-3 w-3" />
+          <PlusIcon className="h-3 w-3 text-[#27C6D9]" />
           <span>{addLabel}</span>
         </button>
       </div>
 
       {items.length === 0 ? (
-        <p className="rounded-lg border border-dashed border-slate-200 bg-slate-50/70 px-3 py-2.5 text-xs text-slate-500">
+        <p className="rounded-lg border border-dashed border-white/15 bg-[#0B1020]/50 px-3 py-2.5 text-xs text-[#A6B1C9]">
           No items listed in this section.
         </p>
       ) : (
@@ -156,7 +156,7 @@ function EditableSectionList({
           {items.map((item, index) => (
             <div
               key={item.id}
-              className="rounded-xl border border-slate-200 bg-slate-50/60 p-3 space-y-2"
+              className="rounded-xl border border-white/12 bg-[#0E162B]/90 p-3 space-y-2"
             >
               <div className="flex flex-col gap-2 sm:flex-row sm:items-start">
                 <input
@@ -164,7 +164,7 @@ function EditableSectionList({
                   value={item.text}
                   onChange={(e) => handleTextChange(index, e.target.value)}
                   aria-label={`${title} item ${index + 1}`}
-                  className="flex-1 rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs text-slate-900 focus:border-indigo-500 focus:outline-none focus:ring-2 focus:ring-indigo-500/20"
+                  className="flex-1 rounded-lg border border-white/15 bg-[#0B1020] px-3 py-1.5 text-xs text-[#F5F7FF] focus:border-[#7657F6] focus:outline-none focus:ring-2 focus:ring-[#7657F6]/25"
                 />
 
                 <div className="flex items-center gap-2 shrink-0">
@@ -178,7 +178,7 @@ function EditableSectionList({
                         )
                       }
                       aria-label={`${title} item ${index + 1} status`}
-                      className="rounded-lg border border-slate-200 bg-white px-2 py-1.5 text-[11px] font-medium text-slate-700 focus:border-indigo-500 focus:outline-none"
+                      className="rounded-lg border border-white/15 bg-[#0B1020] px-2 py-1.5 text-[11px] font-medium text-[#F5F7FF] focus:border-[#7657F6] focus:outline-none"
                     >
                       <option value="confirmed">Confirmed</option>
                       <option value="proposed">Proposed</option>
@@ -192,7 +192,7 @@ function EditableSectionList({
                     type="button"
                     onClick={() => handleRemove(index)}
                     aria-label={`Remove ${title} item ${index + 1}`}
-                    className="inline-flex h-7 w-7 items-center justify-center rounded-lg border border-slate-200 bg-white text-slate-400 transition hover:border-rose-200 hover:bg-rose-50 hover:text-rose-600 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-indigo-600 cursor-pointer"
+                    className="inline-flex h-7 w-7 items-center justify-center rounded-lg border border-white/15 bg-[#111A30] text-[#A6B1C9] transition hover:border-rose-400/45 hover:bg-rose-500/15 hover:text-rose-200 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#27C6D9] cursor-pointer"
                   >
                     <TrashIcon className="h-3.5 w-3.5" />
                   </button>
@@ -200,15 +200,15 @@ function EditableSectionList({
               </div>
 
               {(item.evidence || item.relatedRequirementId) && (
-                <div className="flex flex-wrap items-center gap-2 text-[11px] text-slate-500">
+                <div className="flex flex-wrap items-center gap-2 text-[11px] text-[#A6B1C9]">
                   <BriefStatusBadge status={item.status} />
                   {item.relatedRequirementId && (
-                    <span className="rounded bg-white px-1.5 py-0.5 border border-slate-200">
+                    <span className="rounded border border-white/12 bg-[#151F38] px-1.5 py-0.5 text-[#A6B1C9]">
                       Ref: {item.relatedRequirementId}
                     </span>
                   )}
                   {item.evidence && (
-                    <span className="italic text-slate-600">
+                    <span className="italic text-[#D8E1FA]">
                       Evidence: &ldquo;{item.evidence}&rdquo;
                     </span>
                   )}
@@ -373,21 +373,21 @@ export function ProjectBriefSection({
   return (
     <section
       aria-labelledby="project-brief-heading"
-      className="flex flex-col rounded-2xl border border-slate-200 bg-white p-5 sm:p-6"
+      className="brief-surface flex flex-col rounded-2xl p-5 sm:p-6"
     >
       <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
         <div className="flex flex-wrap items-center gap-2.5">
           <div className="flex items-center gap-2">
-            <ClipboardListIcon className="h-4 w-4 text-indigo-600" />
+            <ClipboardListIcon className="h-4 w-4 text-[#27C6D9]" />
             <h3
               id="project-brief-heading"
-              className="text-sm font-semibold text-slate-900"
+              className="text-sm font-semibold text-[#F5F7FF]"
             >
               Editable Project Brief
             </h3>
           </div>
 
-          <span className="rounded-full border border-slate-200 bg-slate-50 px-2.5 py-0.5 text-[11px] font-medium text-slate-600">
+          <span className="rounded-full border border-white/15 bg-[#111A30] px-2.5 py-0.5 text-[11px] font-medium text-[#A6B1C9]">
             {editedBrief
               ? hasUserEditedBrief
                 ? "Edited"
@@ -407,7 +407,7 @@ export function ProjectBriefSection({
                 type="button"
                 onClick={onRestoreGenerated}
                 disabled={!hasUserEditedBrief || !generatedBrief || isGenerating}
-                className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 py-2 text-xs font-medium text-slate-700 transition hover:bg-slate-50 hover:text-slate-900 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-indigo-600 disabled:cursor-not-allowed disabled:opacity-50 cursor-pointer"
+                className="inline-flex items-center gap-1.5 rounded-xl border border-white/15 bg-[#111A30] px-3 py-2 text-xs font-medium text-[#A6B1C9] transition hover:border-white/25 hover:bg-white/10 hover:text-[#F5F7FF] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#27C6D9] disabled:cursor-not-allowed disabled:opacity-50 cursor-pointer"
               >
                 <RotateCcwIcon className="h-3.5 w-3.5" />
                 <span>Restore Generated</span>
@@ -419,16 +419,16 @@ export function ProjectBriefSection({
                   void handleCopyBrief();
                 }}
                 disabled={isGenerating}
-                className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 py-2 text-xs font-semibold text-slate-800 transition hover:bg-slate-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-indigo-600 disabled:cursor-not-allowed disabled:opacity-50 cursor-pointer"
+                className="inline-flex items-center gap-1.5 rounded-xl border border-white/15 bg-[#111A30] px-3 py-2 text-xs font-semibold text-[#F5F7FF] transition hover:border-white/25 hover:bg-white/10 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#27C6D9] disabled:cursor-not-allowed disabled:opacity-50 cursor-pointer"
               >
                 {copied ? (
                   <>
-                    <CheckIcon className="h-3.5 w-3.5 text-emerald-600" />
+                    <CheckIcon className="h-3.5 w-3.5 text-emerald-400" />
                     <span>Copied!</span>
                   </>
                 ) : (
                   <>
-                    <CopyIcon className="h-3.5 w-3.5 text-slate-500" />
+                    <CopyIcon className="h-3.5 w-3.5 text-[#A6B1C9]" />
                     <span>Copy Brief</span>
                   </>
                 )}
@@ -440,7 +440,7 @@ export function ProjectBriefSection({
                   void handleExportBrief("pdf");
                 }}
                 disabled={isExportingAny || isGenerating}
-                className="inline-flex items-center gap-1.5 rounded-lg border border-indigo-200 bg-indigo-50 px-3 py-2 text-xs font-semibold text-indigo-700 transition hover:bg-indigo-100 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-indigo-600 disabled:cursor-not-allowed disabled:opacity-60 cursor-pointer"
+                className="inline-flex items-center gap-1.5 rounded-xl border border-[#27C6D9]/35 bg-[#27C6D9]/12 px-3 py-2 text-xs font-semibold text-[#98ECF5] transition hover:border-[#27C6D9]/60 hover:bg-[#27C6D9]/20 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#27C6D9] disabled:cursor-not-allowed disabled:opacity-60 cursor-pointer"
               >
                 {exportingPdf ? (
                   <>
@@ -461,7 +461,7 @@ export function ProjectBriefSection({
                   void handleExportBrief("docx");
                 }}
                 disabled={isExportingAny || isGenerating}
-                className="inline-flex items-center gap-1.5 rounded-lg border border-indigo-200 bg-indigo-50 px-3 py-2 text-xs font-semibold text-indigo-700 transition hover:bg-indigo-100 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-indigo-600 disabled:cursor-not-allowed disabled:opacity-60 cursor-pointer"
+                className="inline-flex items-center gap-1.5 rounded-xl border border-[#7657F6]/40 bg-[#7657F6]/15 px-3 py-2 text-xs font-semibold text-[#D8CFFF] transition hover:border-[#7657F6]/65 hover:bg-[#7657F6]/25 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#27C6D9] disabled:cursor-not-allowed disabled:opacity-60 cursor-pointer"
               >
                 {exportingDocx ? (
                   <>
@@ -483,7 +483,7 @@ export function ProjectBriefSection({
               type="button"
               onClick={onGenerateBrief}
               disabled={isGenerating}
-              className="inline-flex items-center gap-2 rounded-lg bg-indigo-600 px-4 py-2 text-xs font-semibold text-white shadow-xs transition hover:bg-indigo-700 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-indigo-600 disabled:cursor-not-allowed disabled:opacity-60 cursor-pointer"
+              className="inline-flex items-center gap-2 rounded-xl bg-gradient-to-r from-[#7657F6] to-[#5648DF] px-4 py-2 text-xs font-semibold text-[#F5F7FF] shadow-md shadow-[#7657F6]/25 ring-1 ring-white/15 transition hover:from-[#8366FA] hover:to-[#6557E8] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#27C6D9] disabled:cursor-not-allowed disabled:opacity-60 cursor-pointer"
             >
               {isGenerating ? (
                 <>
@@ -508,7 +508,7 @@ export function ProjectBriefSection({
       {pendingRegenerateConfirm && (
         <div
           role="alert"
-          className="mt-4 flex flex-col gap-3 rounded-xl border border-amber-300 bg-amber-50 px-4 py-3 text-xs text-amber-950 sm:flex-row sm:items-center sm:justify-between"
+          className="mt-4 flex flex-col gap-3 rounded-xl border border-amber-400/40 bg-amber-500/12 px-4 py-3 text-xs text-amber-100 sm:flex-row sm:items-center sm:justify-between"
         >
           <span>
             You have unsaved edits to this brief. Regenerating will replace your
@@ -518,14 +518,14 @@ export function ProjectBriefSection({
             <button
               type="button"
               onClick={onCancelRegenerate}
-              className="rounded-lg border border-amber-300 bg-white px-3 py-1.5 font-medium text-amber-900 hover:bg-amber-100 cursor-pointer"
+              className="rounded-lg border border-amber-300/40 bg-[#111A30] px-3 py-1.5 font-medium text-amber-100 hover:bg-amber-500/20 cursor-pointer"
             >
               Cancel
             </button>
             <button
               type="button"
               onClick={onConfirmRegenerate}
-              className="rounded-lg bg-amber-700 px-3 py-1.5 font-semibold text-white hover:bg-amber-800 cursor-pointer"
+              className="rounded-lg bg-amber-600 px-3 py-1.5 font-semibold text-white hover:bg-amber-500 cursor-pointer"
             >
               Confirm Regenerate
             </button>
@@ -537,9 +537,9 @@ export function ProjectBriefSection({
         <div
           role="status"
           aria-live="polite"
-          className="mt-4 flex items-center gap-3 rounded-xl border border-indigo-200 bg-indigo-50/70 px-4 py-3 text-xs text-indigo-950"
+          className="mt-4 flex items-center gap-3 rounded-xl border border-[#7657F6]/35 bg-[#7657F6]/15 px-4 py-3 text-xs text-[#E1DCFF]"
         >
-          <LoaderIcon className="h-4 w-4 shrink-0 text-indigo-600 animate-spin" />
+          <LoaderIcon className="h-4 w-4 shrink-0 text-[#27C6D9] animate-spin" />
           <span>
             Generating grounded project brief from verified requirements and
             unresolved decisions...
@@ -550,10 +550,10 @@ export function ProjectBriefSection({
       {briefError && (
         <div
           role="alert"
-          className="mt-4 flex flex-col gap-3 rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-xs text-rose-900 sm:flex-row sm:items-center sm:justify-between"
+          className="mt-4 flex flex-col gap-3 rounded-xl border border-rose-400/35 bg-rose-500/12 px-4 py-3 text-xs text-rose-100 sm:flex-row sm:items-center sm:justify-between"
         >
           <div className="flex items-start gap-2">
-            <AlertCircleIcon className="mt-0.5 h-4 w-4 shrink-0 text-rose-600" />
+            <AlertCircleIcon className="mt-0.5 h-4 w-4 shrink-0 text-rose-300" />
             <span>{briefError.message}</span>
           </div>
 
@@ -562,7 +562,7 @@ export function ProjectBriefSection({
               type="button"
               onClick={onGenerateBrief}
               disabled={isGenerating}
-              className="inline-flex shrink-0 items-center gap-1.5 self-start rounded-lg border border-rose-300 bg-white px-3 py-1.5 text-xs font-semibold text-rose-800 transition hover:bg-rose-100 disabled:opacity-50 cursor-pointer sm:self-auto"
+              className="inline-flex shrink-0 items-center gap-1.5 self-start rounded-lg border border-rose-300/40 bg-rose-500/20 px-3 py-1.5 text-xs font-semibold text-rose-100 transition hover:bg-rose-500/30 disabled:opacity-50 cursor-pointer sm:self-auto"
             >
               <RefreshIcon className="h-3.5 w-3.5" />
               <span>Retry</span>
@@ -574,28 +574,28 @@ export function ProjectBriefSection({
       {activeExportError && (
         <div
           role="alert"
-          className="mt-4 flex items-start gap-2 rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-xs text-rose-900"
+          className="mt-4 flex items-start gap-2 rounded-xl border border-rose-400/35 bg-rose-500/12 px-4 py-3 text-xs text-rose-100"
         >
-          <AlertCircleIcon className="mt-0.5 h-4 w-4 shrink-0 text-rose-600" />
+          <AlertCircleIcon className="mt-0.5 h-4 w-4 shrink-0 text-rose-300" />
           <span>{activeExportError}</span>
         </div>
       )}
 
       <div className="mt-4">
         {!analysis ? (
-          <div className="rounded-xl border border-dashed border-slate-200 bg-slate-50/70 p-4">
-            <p className="text-xs leading-relaxed text-slate-500">
+          <div className="rounded-xl border border-dashed border-white/15 bg-[#0B1020]/50 p-4">
+            <p className="text-xs leading-relaxed text-[#A6B1C9]">
               Complete requirement analysis (and clarification questions) first
               to generate an editable, evidence-backed Project Brief.
             </p>
           </div>
         ) : !editedBrief ? (
           !isGenerating && (
-            <div className="rounded-xl border border-dashed border-slate-200 bg-slate-50/70 p-4 space-y-1.5">
-              <p className="text-xs font-medium text-slate-700">
+            <div className="rounded-xl border border-dashed border-white/15 bg-[#0B1020]/50 p-4 space-y-1.5">
+              <p className="text-xs font-medium text-[#F5F7FF]">
                 No project brief generated yet
               </p>
-              <p className="text-xs leading-relaxed text-slate-500">
+              <p className="text-xs leading-relaxed text-[#A6B1C9]">
                 {hasGeneratedQuestions
                   ? 'Click "Generate Project Brief" above to compile confirmed requirements, proposed deliverables, timeline, and unresolved decisions into an editable brief.'
                   : 'Generate clarification questions above if desired, or click "Generate Project Brief" to create a grounded project brief from the verified analysis.'}
@@ -603,20 +603,20 @@ export function ProjectBriefSection({
             </div>
           )
         ) : (
-          <div className="space-y-6 rounded-xl border border-slate-200 bg-white p-4 sm:p-6">
+          <div className="space-y-6 rounded-xl border border-white/12 bg-[#0B1020]/70 p-4 sm:p-6">
             {validationWarning && (
               <div
                 role="alert"
-                className="flex items-start gap-2 rounded-lg border border-rose-200 bg-rose-50 px-3 py-2.5 text-xs text-rose-800"
+                className="flex items-start gap-2 rounded-lg border border-rose-400/35 bg-rose-500/12 px-3 py-2.5 text-xs text-rose-100"
               >
-                <AlertCircleIcon className="mt-0.5 h-4 w-4 shrink-0 text-rose-600" />
+                <AlertCircleIcon className="mt-0.5 h-4 w-4 shrink-0 text-rose-300" />
                 <span>{validationWarning}</span>
               </div>
             )}
 
             {/* Document Metadata & Title / Overview */}
-            <div className="space-y-4 border-b border-slate-200 pb-5">
-              <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-slate-500">
+            <div className="space-y-4 border-b border-white/10 pb-5">
+              <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-[#A6B1C9]">
                 <span>
                   Generated: {editedBrief.generatedDate.slice(0, 10)}
                   {briefModel ? ` • Model: ${briefModel}` : ""}
@@ -631,7 +631,7 @@ export function ProjectBriefSection({
               <div>
                 <label
                   htmlFor="brief-project-title"
-                  className="block text-xs font-semibold uppercase tracking-wider text-slate-500"
+                  className="block text-xs font-semibold uppercase tracking-[0.14em] text-[#A6B1C9]"
                 >
                   Project Title
                 </label>
@@ -645,14 +645,14 @@ export function ProjectBriefSection({
                       projectTitle: e.target.value,
                     })
                   }
-                  className="mt-1.5 block w-full rounded-lg border border-slate-200 bg-slate-50/60 px-3.5 py-2 text-base font-semibold text-slate-900 focus:border-indigo-500 focus:bg-white focus:outline-none focus:ring-2 focus:ring-indigo-500/20"
+                  className="mt-1.5 block w-full rounded-lg border border-white/15 bg-[#0E162B] px-3.5 py-2.5 text-base font-semibold text-[#F5F7FF] focus:border-[#7657F6] focus:outline-none focus:ring-2 focus:ring-[#7657F6]/25"
                 />
               </div>
 
               <div>
                 <label
                   htmlFor="brief-project-overview"
-                  className="block text-xs font-semibold uppercase tracking-wider text-slate-500"
+                  className="block text-xs font-semibold uppercase tracking-[0.14em] text-[#A6B1C9]"
                 >
                   Project Overview
                 </label>
@@ -666,7 +666,7 @@ export function ProjectBriefSection({
                       projectOverview: e.target.value,
                     })
                   }
-                  className="mt-1.5 block w-full resize-y rounded-lg border border-slate-200 bg-slate-50/60 px-3.5 py-2 text-sm leading-relaxed text-slate-800 focus:border-indigo-500 focus:bg-white focus:outline-none focus:ring-2 focus:ring-indigo-500/20"
+                  className="mt-1.5 block w-full resize-y rounded-lg border border-white/15 bg-[#0E162B] px-3.5 py-2.5 text-sm leading-relaxed text-[#F5F7FF] focus:border-[#7657F6] focus:outline-none focus:ring-2 focus:ring-[#7657F6]/25"
                 />
               </div>
             </div>
@@ -727,15 +727,15 @@ export function ProjectBriefSection({
             {/* Timeline & Milestones */}
             <div className="space-y-2.5">
               <div className="flex flex-wrap items-center justify-between gap-2">
-                <h4 className="text-xs font-semibold uppercase tracking-wider text-slate-500">
+                <h4 className="text-xs font-semibold uppercase tracking-[0.14em] text-[#A6B1C9]">
                   Timeline &amp; Milestones
                 </h4>
                 <button
                   type="button"
                   onClick={addMilestone}
-                  className="inline-flex items-center gap-1 rounded-md border border-slate-200 bg-white px-2.5 py-1 text-[11px] font-medium text-slate-700 transition hover:bg-slate-50 hover:text-slate-900 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-indigo-600 cursor-pointer"
+                  className="inline-flex items-center gap-1 rounded-lg border border-white/15 bg-[#111A30] px-2.5 py-1 text-[11px] font-medium text-[#F5F7FF] transition hover:border-[#27C6D9]/45 hover:bg-white/10 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#27C6D9] cursor-pointer"
                 >
-                  <PlusIcon className="h-3 w-3" />
+                  <PlusIcon className="h-3 w-3 text-[#27C6D9]" />
                   <span>Add Milestone</span>
                 </button>
               </div>
@@ -744,7 +744,7 @@ export function ProjectBriefSection({
                 {editedBrief.timelineAndMilestones.map((milestone, index) => (
                   <div
                     key={milestone.id}
-                    className="rounded-xl border border-slate-200 bg-slate-50/60 p-3 space-y-2"
+                    className="rounded-xl border border-white/12 bg-[#0E162B]/90 p-3 space-y-2"
                   >
                     <div className="grid gap-2 sm:grid-cols-[1fr_200px_auto]">
                       <input
@@ -754,7 +754,7 @@ export function ProjectBriefSection({
                           updateMilestone(index, { title: e.target.value })
                         }
                         aria-label={`Milestone ${index + 1} title`}
-                        className="rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs font-medium text-slate-900 focus:border-indigo-500 focus:outline-none"
+                        className="rounded-lg border border-white/15 bg-[#0B1020] px-3 py-1.5 text-xs font-medium text-[#F5F7FF] focus:border-[#7657F6] focus:outline-none"
                       />
                       <input
                         type="text"
@@ -765,7 +765,7 @@ export function ProjectBriefSection({
                           })
                         }
                         aria-label={`Milestone ${index + 1} timing`}
-                        className="rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs text-slate-700 focus:border-indigo-500 focus:outline-none"
+                        className="rounded-lg border border-white/15 bg-[#0B1020] px-3 py-1.5 text-xs text-[#A6B1C9] focus:border-[#7657F6] focus:outline-none focus:text-[#F5F7FF]"
                       />
                       <div className="flex items-center gap-2">
                         <select
@@ -776,7 +776,7 @@ export function ProjectBriefSection({
                             })
                           }
                           aria-label={`Milestone ${index + 1} status`}
-                          className="rounded-lg border border-slate-200 bg-white px-2 py-1.5 text-[11px] font-medium text-slate-700 focus:border-indigo-500 focus:outline-none"
+                          className="rounded-lg border border-white/15 bg-[#0B1020] px-2 py-1.5 text-[11px] font-medium text-[#F5F7FF] focus:border-[#7657F6] focus:outline-none"
                         >
                           <option value="confirmed">Confirmed</option>
                           <option value="proposed">Proposed</option>
@@ -788,17 +788,17 @@ export function ProjectBriefSection({
                           type="button"
                           onClick={() => removeMilestone(index)}
                           aria-label={`Remove milestone ${index + 1}`}
-                          className="inline-flex h-7 w-7 items-center justify-center rounded-lg border border-slate-200 bg-white text-slate-400 transition hover:border-rose-200 hover:bg-rose-50 hover:text-rose-600 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-indigo-600 cursor-pointer"
+                          className="inline-flex h-7 w-7 items-center justify-center rounded-lg border border-white/15 bg-[#111A30] text-[#A6B1C9] transition hover:border-rose-400/45 hover:bg-rose-500/15 hover:text-rose-200 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#27C6D9] cursor-pointer"
                         >
                           <TrashIcon className="h-3.5 w-3.5" />
                         </button>
                       </div>
                     </div>
 
-                    <div className="flex flex-wrap items-center gap-2 text-[11px] text-slate-500">
+                    <div className="flex flex-wrap items-center gap-2 text-[11px] text-[#A6B1C9]">
                       <BriefStatusBadge status={milestone.status} />
                       {milestone.evidence && (
-                        <span className="italic text-slate-600">
+                        <span className="italic text-[#D8E1FA]">
                           Evidence: &ldquo;{milestone.evidence}&rdquo;
                         </span>
                       )}
@@ -813,7 +813,7 @@ export function ProjectBriefSection({
               <div className="flex items-center justify-between gap-2">
                 <label
                   htmlFor="brief-budget-summary"
-                  className="text-xs font-semibold uppercase tracking-wider text-slate-500"
+                  className="text-xs font-semibold uppercase tracking-[0.14em] text-[#A6B1C9]"
                 >
                   Budget
                 </label>
@@ -829,10 +829,10 @@ export function ProjectBriefSection({
                     budget: { ...editedBrief.budget, summary: e.target.value },
                   })
                 }
-                className="block w-full rounded-lg border border-slate-200 bg-slate-50/60 px-3.5 py-2 text-xs text-slate-800 focus:border-indigo-500 focus:bg-white focus:outline-none"
+                className="block w-full rounded-lg border border-white/15 bg-[#0E162B] px-3.5 py-2 text-xs text-[#F5F7FF] focus:border-[#7657F6] focus:outline-none"
               />
               {editedBrief.budget.evidence && (
-                <p className="text-[11px] italic text-slate-600">
+                <p className="text-[11px] italic text-[#D8E1FA]">
                   Evidence: &ldquo;{editedBrief.budget.evidence}&rdquo;
                 </p>
               )}
@@ -850,11 +850,11 @@ export function ProjectBriefSection({
 
             {/* Unresolved Decisions */}
             <div className="space-y-2.5">
-              <h4 className="text-xs font-semibold uppercase tracking-wider text-slate-500">
+              <h4 className="text-xs font-semibold uppercase tracking-[0.14em] text-[#A6B1C9]">
                 Unresolved Decisions
               </h4>
               {editedBrief.unresolvedDecisions.length === 0 ? (
-                <p className="rounded-lg border border-dashed border-slate-200 bg-slate-50/70 px-3 py-2.5 text-xs text-slate-500">
+                <p className="rounded-lg border border-dashed border-white/15 bg-[#0B1020]/50 px-3 py-2.5 text-xs text-[#A6B1C9]">
                   No unresolved decisions flagged.
                 </p>
               ) : (
@@ -862,7 +862,7 @@ export function ProjectBriefSection({
                   {editedBrief.unresolvedDecisions.map((decision, index) => (
                     <div
                       key={decision.id}
-                      className="rounded-xl border border-amber-200 bg-amber-50/50 p-3 space-y-2"
+                      className="rounded-xl border border-amber-400/30 bg-amber-500/8 p-3 space-y-2"
                     >
                       <div className="flex flex-wrap items-center justify-between gap-2">
                         <input
@@ -874,7 +874,7 @@ export function ProjectBriefSection({
                             })
                           }
                           aria-label={`Unresolved decision ${index + 1} topic`}
-                          className="flex-1 rounded-lg border border-amber-200 bg-white px-3 py-1.5 text-xs font-semibold text-slate-900 focus:border-indigo-500 focus:outline-none"
+                          className="flex-1 rounded-lg border border-amber-400/30 bg-[#0B1020] px-3 py-1.5 text-xs font-semibold text-[#F5F7FF] focus:border-[#7657F6] focus:outline-none"
                         />
                         <BriefStatusBadge status="to_be_confirmed" />
                       </div>
@@ -887,17 +887,17 @@ export function ProjectBriefSection({
                           })
                         }
                         aria-label={`Unresolved decision ${index + 1} detail`}
-                        className="block w-full rounded-lg border border-amber-200 bg-white px-3 py-1.5 text-xs text-slate-700 focus:border-indigo-500 focus:outline-none"
+                        className="block w-full rounded-lg border border-amber-400/30 bg-[#0B1020] px-3 py-1.5 text-xs text-[#E7ECFF] focus:border-[#7657F6] focus:outline-none"
                       />
                       {(decision.evidence || decision.relatedRequirementId) && (
-                        <div className="flex flex-wrap items-center gap-2 text-[11px] text-slate-600">
+                        <div className="flex flex-wrap items-center gap-2 text-[11px] text-[#A6B1C9]">
                           {decision.relatedRequirementId && (
-                            <span className="rounded border border-amber-200 bg-white px-1.5 py-0.5">
+                            <span className="rounded border border-amber-400/30 bg-[#151F38] px-1.5 py-0.5 text-amber-200">
                               Ref: {decision.relatedRequirementId}
                             </span>
                           )}
                           {decision.evidence && (
-                            <span className="italic">
+                            <span className="italic text-[#E7ECFF]">
                               Evidence: &ldquo;{decision.evidence}&rdquo;
                             </span>
                           )}

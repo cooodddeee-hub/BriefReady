@@ -12,11 +12,21 @@ import {
   type NavSectionId,
 } from "./components/AppShell";
 import { FeatureCards } from "./components/FeatureCards";
+import { ArrowRightIcon, SparklesIcon } from "./components/Icons";
+import { IntroSplash, prefersReducedMotion } from "./components/IntroSplash";
 import {
   EXAMPLE_CLIENT_REQUEST,
   RequestInputCard,
   type AnalysisErrorState,
 } from "./components/RequestInputCard";
+
+const WORKFLOW_STEPS = [
+  "Paste Request",
+  "Analyze",
+  "Clarify",
+  "Generate Brief",
+  "Export",
+] as const;
 import {
   ApiClientError,
   analyzeClientRequest,
@@ -56,6 +66,7 @@ export function App() {
     useState(false);
 
   const [apiHealth, setApiHealth] = useState<ApiHealthState>("idle");
+  const requestTextareaRef = useRef<HTMLTextAreaElement | null>(null);
   const analysisContainerRef = useRef<HTMLDivElement | null>(null);
   const analyzeEpochRef = useRef(0);
   const questionsEpochRef = useRef(0);
@@ -333,83 +344,169 @@ export function App() {
     setPendingRegenerateBriefConfirm(false);
   }
 
+  function handleStartBuilding() {
+    setActiveSection("workspace");
+    const textarea = requestTextareaRef.current;
+    if (!textarea) {
+      return;
+    }
+    textarea.scrollIntoView({
+      behavior: prefersReducedMotion() ? "auto" : "smooth",
+      block: "center",
+    });
+    textarea.focus({ preventScroll: true });
+  }
+
   return (
-    <AppShell
-      activeSection={activeSection}
-      onSelectSection={setActiveSection}
-      apiHealth={apiHealth}
-      onCheckApiHealth={() => {
-        void checkApiHealth();
-      }}
-    >
-      <div className="space-y-10">
-        {/* Main Workspace Header + Input Card */}
-        <section id="workspace" className="scroll-mt-24 space-y-6">
-          <div className="max-w-3xl">
-            <h1 className="text-2xl font-bold tracking-tight text-slate-900 sm:text-3xl">
-              Turn your request into a clear project brief.
-            </h1>
-            <p className="mt-2.5 text-base leading-relaxed text-slate-600">
-              Paste a client message to surface confirmed scope, identify
-              unclear or missing requirements, and prepare an evidence-backed
-              project plan.
-            </p>
+    <>
+      <IntroSplash />
+      <AppShell
+        activeSection={activeSection}
+        onSelectSection={setActiveSection}
+        apiHealth={apiHealth}
+        onCheckApiHealth={() => {
+          void checkApiHealth();
+        }}
+      >
+        <div className="space-y-10">
+          {/* Premium SaaS Hero + Workflow Strip + Input Card */}
+          <section id="workspace" className="scroll-mt-24 space-y-6">
+            <div className="relative overflow-hidden rounded-3xl border border-white/12 bg-gradient-to-br from-[#151F38]/95 via-[#111A30]/95 to-[#0E1529] p-6 shadow-2xl shadow-black/40 sm:p-8">
+              {/* Decorative floating 3D geometric orb accent (desktop, non-blocking) */}
+              <div
+                aria-hidden="true"
+                className="pointer-events-none absolute -top-12 right-6 hidden h-48 w-48 items-center justify-center md:flex"
+              >
+                <div className="animate-brief-hero-float relative flex h-36 w-36 items-center justify-center rounded-3xl border border-[#7657F6]/30 bg-gradient-to-br from-[#7657F6]/15 to-[#27C6D9]/10 rotate-12 backdrop-blur-xs">
+                  <div className="h-20 w-20 rounded-2xl border border-[#27C6D9]/35 bg-[#0B1020]/50 -rotate-12" />
+                </div>
+              </div>
+
+              <div className="relative z-10 max-w-3xl">
+                <div className="flex flex-wrap items-center gap-2">
+                  <span className="inline-flex items-center gap-1.5 rounded-full border border-[#7657F6]/40 bg-[#7657F6]/15 px-3 py-1 text-xs font-semibold text-[#E1DCFF]">
+                    <SparklesIcon className="h-3.5 w-3.5 text-[#27C6D9]" />
+                    Evidence-Backed AI Workspace
+                  </span>
+                  <span className="inline-flex items-center rounded-full border border-white/12 bg-white/5 px-3 py-1 text-xs font-medium text-[#A6B1C9]">
+                    CodeAstra India 2026 • Team S8UL
+                  </span>
+                </div>
+
+                <h1 className="mt-4 text-3xl font-bold tracking-tight text-[#F5F7FF] sm:text-4xl lg:text-[2.5rem] lg:leading-[1.15]">
+                  Turn Client Requests Into{" "}
+                  <span className="bg-gradient-to-r from-[#A694FF] via-[#7657F6] to-[#27C6D9] bg-clip-text text-transparent">
+                    Clear Project Plans.
+                  </span>
+                </h1>
+
+                <p className="mt-3.5 max-w-2xl text-sm leading-relaxed text-[#A6B1C9] sm:text-base">
+                  BriefReady analyzes unstructured client emails and notes to
+                  separate confirmed commitments from ambiguous wishes and missing
+                  requirements—verifying every claim against exact source quotes
+                  before you draft clarification questions and export a final brief.
+                </p>
+
+                <div className="mt-6 flex flex-wrap items-center gap-3">
+                  <button
+                    type="button"
+                    onClick={handleStartBuilding}
+                    className="inline-flex items-center gap-2 rounded-xl bg-gradient-to-r from-[#7657F6] to-[#27C6D9] px-5 py-2.5 text-sm font-semibold text-[#F5F7FF] shadow-lg shadow-[#7657F6]/30 transition hover:brightness-110 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#27C6D9] cursor-pointer"
+                  >
+                    <span>Start Building Your Brief</span>
+                    <ArrowRightIcon className="h-4 w-4" />
+                  </button>
+
+                  <a
+                    href="#features"
+                    onClick={() => setActiveSection("features")}
+                    className="inline-flex items-center rounded-xl border border-white/15 bg-white/5 px-4 py-2.5 text-sm font-medium text-[#F5F7FF] transition hover:border-white/25 hover:bg-white/10"
+                  >
+                    Explore Workflow
+                  </a>
+                </div>
+
+                {/* Concise 5-step workflow strip */}
+                <ol
+                  aria-label="BriefReady workflow steps"
+                  className="mt-7 flex flex-wrap items-center gap-2 border-t border-white/10 pt-5"
+                >
+                  {WORKFLOW_STEPS.map((step, index) => (
+                    <li
+                      key={step}
+                      className="inline-flex items-center gap-2 rounded-lg border border-white/10 bg-[#0B1020]/70 px-2.5 py-1.5 text-xs font-medium text-[#F5F7FF]"
+                    >
+                      <span className="flex h-4 w-4 items-center justify-center rounded-full bg-[#7657F6]/25 text-[10px] font-semibold text-[#B9A7FF]">
+                        {index + 1}
+                      </span>
+                      <span>{step}</span>
+                      {index < WORKFLOW_STEPS.length - 1 && (
+                        <span aria-hidden="true" className="text-[#A6B1C9]/50">
+                          →
+                        </span>
+                      )}
+                    </li>
+                  ))}
+                </ol>
+              </div>
+            </div>
+
+            <RequestInputCard
+              value={requestText}
+              onChange={handleRequestChange}
+              onInsertExample={handleInsertExample}
+              onClear={handleClear}
+              onAnalyze={() => {
+                void handleAnalyze();
+              }}
+              onRetry={() => {
+                void handleAnalyze();
+              }}
+              validationError={validationError}
+              analysisError={analysisError}
+              submissionNotice={submissionNotice}
+              isAnalyzing={isAnalyzing}
+              textareaRef={requestTextareaRef}
+            />
+          </section>
+
+          {/* Product Explanation Cards */}
+          <FeatureCards />
+
+          {/* Live Analysis Results Workspace */}
+          <div ref={analysisContainerRef}>
+            <AnalysisWorkspace
+              analysis={analysis}
+              analyzedRequest={analyzedRequest}
+              isAnalyzing={isAnalyzing}
+              analysisError={analysisError}
+              questionsData={questionsData}
+              isGeneratingQuestions={isGeneratingQuestions}
+              questionsError={questionsError}
+              onGenerateQuestions={() => {
+                void handleGenerateQuestions();
+              }}
+              generatedBrief={generatedBrief}
+              editedBrief={editedBrief}
+              hasUserEditedBrief={hasUserEditedBrief}
+              briefModel={briefModel}
+              isGeneratingBrief={isGeneratingBrief}
+              briefError={briefError}
+              pendingRegenerateBriefConfirm={pendingRegenerateBriefConfirm}
+              onGenerateBrief={handleGenerateBriefClick}
+              onConfirmRegenerateBrief={() => {
+                void runGenerateBrief();
+              }}
+              onCancelRegenerateBrief={() => {
+                setPendingRegenerateBriefConfirm(false);
+              }}
+              onUpdateBrief={handleUpdateBrief}
+              onRestoreGeneratedBrief={handleRestoreGeneratedBrief}
+            />
           </div>
-
-          <RequestInputCard
-            value={requestText}
-            onChange={handleRequestChange}
-            onInsertExample={handleInsertExample}
-            onClear={handleClear}
-            onAnalyze={() => {
-              void handleAnalyze();
-            }}
-            onRetry={() => {
-              void handleAnalyze();
-            }}
-            validationError={validationError}
-            analysisError={analysisError}
-            submissionNotice={submissionNotice}
-            isAnalyzing={isAnalyzing}
-          />
-        </section>
-
-        {/* Product Explanation Cards */}
-        <FeatureCards />
-
-        {/* Live Analysis Results Workspace */}
-        <div ref={analysisContainerRef}>
-          <AnalysisWorkspace
-            analysis={analysis}
-            analyzedRequest={analyzedRequest}
-            isAnalyzing={isAnalyzing}
-            analysisError={analysisError}
-            questionsData={questionsData}
-            isGeneratingQuestions={isGeneratingQuestions}
-            questionsError={questionsError}
-            onGenerateQuestions={() => {
-              void handleGenerateQuestions();
-            }}
-            generatedBrief={generatedBrief}
-            editedBrief={editedBrief}
-            hasUserEditedBrief={hasUserEditedBrief}
-            briefModel={briefModel}
-            isGeneratingBrief={isGeneratingBrief}
-            briefError={briefError}
-            pendingRegenerateBriefConfirm={pendingRegenerateBriefConfirm}
-            onGenerateBrief={handleGenerateBriefClick}
-            onConfirmRegenerateBrief={() => {
-              void runGenerateBrief();
-            }}
-            onCancelRegenerateBrief={() => {
-              setPendingRegenerateBriefConfirm(false);
-            }}
-            onUpdateBrief={handleUpdateBrief}
-            onRestoreGeneratedBrief={handleRestoreGeneratedBrief}
-          />
         </div>
-      </div>
-    </AppShell>
+      </AppShell>
+    </>
   );
 }
 
