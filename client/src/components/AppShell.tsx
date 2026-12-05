@@ -261,7 +261,7 @@ export function AppShell({
 
       {/* Main Content Area */}
       <div className="relative z-10 flex flex-1 flex-col lg:pl-64 min-w-0">
-        <header className="sticky top-0 z-10 border-b border-white/10 bg-[#0B1020]/85 backdrop-blur-xl">
+        <header className="sticky top-0 z-30 border-b border-white/10 bg-[#0B1020]/90 backdrop-blur-xl">
           <div className="mx-auto flex h-16 max-w-6xl items-center justify-between gap-4 px-4 sm:px-6 lg:px-8">
             <div className="flex items-center gap-3">
               <button

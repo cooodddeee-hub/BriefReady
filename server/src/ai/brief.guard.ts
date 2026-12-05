@@ -22,6 +22,22 @@ const VAGUE_TIMING_PATTERN =
   /\b(asap|as soon as possible|soon|quickly|eventually|later|tbd|to be confirmed)\b/i;
 
 const LEADING_TITLE_PUNCTUATION_PATTERN = /^[\s:.,;!?•·\-–—*_\\/|#>`~]+/;
+const EXACT_TBC_TIMING_PATTERN =
+  /^(to[\s_-]+be[\s_-]+confirmed)(\s*\(\s*to[\s_-]+be[\s_-]+confirmed\s*\))?$/i;
+
+/**
+ * Normalizes raw snake_case or duplicated milestone timing strings such as
+ * `"to_be_confirmed"` into a clean `"To Be Confirmed"` label while preserving
+ * legitimate natural-language milestone timings.
+ */
+export function normalizeMilestoneTargetTiming(rawTiming: string): string {
+  const trimmed = rawTiming.trim();
+  if (!trimmed || EXACT_TBC_TIMING_PATTERN.test(trimmed)) {
+    return "To Be Confirmed";
+  }
+
+  return trimmed.replace(/\bto_be_confirmed\b/gi, "To Be Confirmed");
+}
 
 /**
  * Strips stray leading punctuation (such as `:`, `-`, `.`, bullets, or separators)
@@ -340,15 +356,19 @@ export function normalizeAndVerifyProjectBrief(
         lookup,
       );
 
+      const normalizedTiming = normalizeMilestoneTargetTiming(
+        milestone.targetTiming,
+      );
+
       const isVagueTiming =
-        VAGUE_TIMING_PATTERN.test(milestone.targetTiming) ||
+        VAGUE_TIMING_PATTERN.test(normalizedTiming) ||
         (evidence !== null && VAGUE_TIMING_PATTERN.test(evidence));
 
       let status = resolveSafeStatus({
         requestedStatus: milestone.status,
         relatedId: relatedRequirementId,
         verifiedEvidence: evidence,
-        text: `${milestone.title} ${milestone.targetTiming}`,
+        text: `${milestone.title} ${normalizedTiming}`,
         lookup,
         allowProposed: true,
       });
@@ -362,9 +382,9 @@ export function normalizeAndVerifyProjectBrief(
         title: milestone.title,
         targetTiming:
           status === "to_be_confirmed" &&
-          !/to be confirmed/i.test(milestone.targetTiming)
-            ? `${milestone.targetTiming} (To Be Confirmed)`
-            : milestone.targetTiming,
+          !/to be confirmed/i.test(normalizedTiming)
+            ? `${normalizedTiming} (To Be Confirmed)`
+            : normalizedTiming,
         status,
         relatedRequirementId,
         evidence,

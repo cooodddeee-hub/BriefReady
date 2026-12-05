@@ -363,6 +363,36 @@ describe("ProjectBriefSection", () => {
     assert.match(errorDocxHtml, /Copy Brief/);
     assert.match(errorDocxHtml, /Restore Generated/);
   });
+
+  it("renders user-friendly clipboard error feedback without discarding brief edits", () => {
+    const html = renderToStaticMarkup(
+      createElement(ProjectBriefSection, {
+        analysis: SAMPLE_ANALYSIS,
+        hasGeneratedQuestions: true,
+        generatedBrief: SAMPLE_BRIEF,
+        editedBrief: { ...SAMPLE_BRIEF, projectTitle: "User Edited Copy Title" },
+        hasUserEditedBrief: true,
+        briefModel: "@cf/meta/llama-3.3-70b-instruct-fp8-fast",
+        isGenerating: false,
+        briefError: null,
+        pendingRegenerateConfirm: false,
+        copyErrorOverride:
+          "Unable to copy the brief to your clipboard. Check browser clipboard permissions or select and copy the text manually.",
+        onGenerateBrief: () => {},
+        onConfirmRegenerate: () => {},
+        onCancelRegenerate: () => {},
+        onUpdateBrief: () => {},
+        onRestoreGenerated: () => {},
+      }),
+    );
+
+    assert.match(
+      html,
+      /Unable to copy the brief to your clipboard\. Check browser clipboard permissions/,
+    );
+    assert.match(html, /User Edited Copy Title/);
+    assert.match(html, /Copy Brief/);
+  });
 });
 
 describe("formatBriefAsText", () => {

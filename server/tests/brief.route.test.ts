@@ -4,6 +4,7 @@ import { afterEach, describe, it } from "node:test";
 import type { AnalyzeResponse, BriefGenerateResponse } from "@briefready/shared";
 import {
   normalizeAndVerifyProjectBrief,
+  normalizeMilestoneTargetTiming,
   normalizeProjectTitle,
 } from "../src/ai/brief.guard.js";
 import { createCloudflareAiService } from "../src/ai/cloudflare.service.js";
@@ -496,6 +497,62 @@ describe("Project title normalization", () => {
     assert.equal(
       normalized.brief.confirmedRequirements.some((r) => r.id === "cr-sneaky"),
       false,
+    );
+  });
+
+  it("normalizes snake_case milestone timing values into 'To Be Confirmed' while preserving legitimate timings", () => {
+    assert.equal(normalizeMilestoneTargetTiming("to_be_confirmed"), "To Be Confirmed");
+    assert.equal(normalizeMilestoneTargetTiming("TO_BE_CONFIRMED"), "To Be Confirmed");
+    assert.equal(normalizeMilestoneTargetTiming("to-be-confirmed"), "To Be Confirmed");
+    assert.equal(
+      normalizeMilestoneTargetTiming("to_be_confirmed (To Be Confirmed)"),
+      "To Be Confirmed",
+    );
+    assert.equal(
+      normalizeMilestoneTargetTiming("Sprint 2 (to_be_confirmed)"),
+      "Sprint 2 (To Be Confirmed)",
+    );
+    assert.equal(normalizeMilestoneTargetTiming("Weeks 1-2"), "Weeks 1-2");
+    assert.equal(
+      normalizeMilestoneTargetTiming("2 weeks after kickoff"),
+      "2 weeks after kickoff",
+    );
+
+    const raw = makeRawBriefPayload({
+      timelineAndMilestones: [
+        {
+          id: "ms-tbc",
+          title: "Discovery & Scope Lock",
+          targetTiming: "to_be_confirmed",
+          status: "to_be_confirmed",
+          relatedRequirementId: "miss-1",
+          evidence: "none",
+        },
+        {
+          id: "ms-valid",
+          title: "Menu & Contact Page Build",
+          targetTiming: "Weeks 1-2",
+          status: "proposed",
+          relatedRequirementId: "conf-1",
+          evidence: "Add a menu page",
+        },
+      ],
+    });
+
+    const normalized = normalizeAndVerifyProjectBrief(
+      raw as Parameters<typeof normalizeAndVerifyProjectBrief>[0],
+      RESTAURANT_REQUEST,
+      SAMPLE_ANALYSIS,
+      "@cf/meta/llama-3.3-70b-instruct-fp8-fast",
+    );
+
+    assert.equal(
+      normalized.brief.timelineAndMilestones[0]?.targetTiming,
+      "To Be Confirmed",
+    );
+    assert.equal(
+      normalized.brief.timelineAndMilestones[1]?.targetTiming,
+      "Weeks 1-2",
     );
   });
 });

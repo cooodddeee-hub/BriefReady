@@ -3,7 +3,9 @@ import { describe, it } from "node:test";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import type { AnalyzeResponse, QuestionsResponse } from "@briefready/shared";
+import { isAnalysisStale, StaleAnalysisNotice } from "../src/App.js";
 import { AnalysisWorkspace } from "../src/components/AnalysisWorkspace.js";
+import { AppShell } from "../src/components/AppShell.js";
 import { ClarificationQuestionsSection } from "../src/components/ClarificationQuestionsSection.js";
 import { FeatureCards } from "../src/components/FeatureCards.js";
 import {
@@ -312,5 +314,52 @@ describe("IntroSplash & FeatureCards", () => {
     assert.match(html, /Clarification Questions/);
     assert.match(html, /Editable Project Briefs/);
     assert.match(html, /PDF &amp; DOCX Exports/);
+  });
+});
+
+describe("AppShell Header Layering & Stale Analysis Notice", () => {
+  it("layers sticky header above normal page content (z-30) while preserving sidebar layering", () => {
+    const html = renderToStaticMarkup(
+      createElement(AppShell, {
+        activeSection: "workspace",
+        onSelectSection: () => {},
+        apiHealth: "online",
+        onCheckApiHealth: () => {},
+        children: createElement("div", null, "Workspace content"),
+      }),
+    );
+
+    assert.match(html, /<header[^>]*sticky top-0 z-30/);
+    assert.match(html, /<aside[^>]*lg:z-20/);
+  });
+
+  it("detects stale analysis after request edits and renders Re-analyze prompt cleanly", () => {
+    assert.equal(
+      isAnalysisStale("Build website", "Build website", SAMPLE_ANALYSIS, false),
+      false,
+    );
+    assert.equal(
+      isAnalysisStale("  Build website  ", "Build website", SAMPLE_ANALYSIS, false),
+      false,
+    );
+    assert.equal(
+      isAnalysisStale("Build mobile app", "Build website", SAMPLE_ANALYSIS, true),
+      false,
+    );
+    assert.equal(
+      isAnalysisStale("Build mobile app", "Build website", null, false),
+      false,
+    );
+    assert.equal(
+      isAnalysisStale("Build mobile app", "Build website", SAMPLE_ANALYSIS, false),
+      true,
+    );
+
+    const noticeHtml = renderToStaticMarkup(
+      createElement(StaleAnalysisNotice, { onReanalyze: () => {} }),
+    );
+    assert.match(noticeHtml, /client request text has changed/i);
+    assert.match(noticeHtml, /previously analyzed request/i);
+    assert.match(noticeHtml, />Re-analyze Request</);
   });
 });

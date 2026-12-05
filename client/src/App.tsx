@@ -12,7 +12,12 @@ import {
   type NavSectionId,
 } from "./components/AppShell";
 import { FeatureCards } from "./components/FeatureCards";
-import { ArrowRightIcon, SparklesIcon } from "./components/Icons";
+import {
+  AlertCircleIcon,
+  ArrowRightIcon,
+  RefreshIcon,
+  SparklesIcon,
+} from "./components/Icons";
 import { IntroSplash, prefersReducedMotion } from "./components/IntroSplash";
 import {
   EXAMPLE_CLIENT_REQUEST,
@@ -27,6 +32,50 @@ const WORKFLOW_STEPS = [
   "Generate Brief",
   "Export",
 ] as const;
+
+export function isAnalysisStale(
+  requestText: string,
+  analyzedRequest: string | null,
+  analysis: AnalyzeResponse | null,
+  isAnalyzing: boolean,
+): boolean {
+  if (!analysis || analyzedRequest === null || isAnalyzing) {
+    return false;
+  }
+  return requestText.trim() !== analyzedRequest;
+}
+
+export function StaleAnalysisNotice({
+  onReanalyze,
+}: {
+  onReanalyze: () => void;
+}) {
+  return (
+    <div
+      role="status"
+      aria-live="polite"
+      data-testid="stale-analysis-notice"
+      className="flex flex-col gap-3 rounded-2xl border border-amber-400/40 bg-amber-500/12 px-5 py-3.5 text-xs text-amber-100 sm:flex-row sm:items-center sm:justify-between"
+    >
+      <div className="flex items-start gap-2.5">
+        <AlertCircleIcon className="mt-0.5 h-4 w-4 shrink-0 text-amber-300" />
+        <p className="leading-relaxed">
+          The client request text has changed. The displayed analysis,
+          clarification questions, and project brief still match the previously
+          analyzed request — re-analyze to refresh the results.
+        </p>
+      </div>
+      <button
+        type="button"
+        onClick={onReanalyze}
+        className="inline-flex shrink-0 items-center gap-1.5 self-start rounded-lg border border-amber-300/45 bg-amber-500/20 px-3 py-1.5 text-xs font-semibold text-amber-100 transition hover:bg-amber-500/30 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#27C6D9] cursor-pointer sm:self-auto"
+      >
+        <RefreshIcon className="h-3.5 w-3.5" />
+        <span>Re-analyze Request</span>
+      </button>
+    </div>
+  );
+}
 import {
   ApiClientError,
   analyzeClientRequest,
@@ -474,7 +523,20 @@ export function App() {
           <FeatureCards />
 
           {/* Live Analysis Results Workspace */}
-          <div ref={analysisContainerRef}>
+          <div ref={analysisContainerRef} className="space-y-4">
+            {isAnalysisStale(
+              requestText,
+              analyzedRequest,
+              analysis,
+              isAnalyzing,
+            ) && (
+              <StaleAnalysisNotice
+                onReanalyze={() => {
+                  void handleAnalyze();
+                }}
+              />
+            )}
+
             <AnalysisWorkspace
               analysis={analysis}
               analyzedRequest={analyzedRequest}

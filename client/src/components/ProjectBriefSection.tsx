@@ -43,6 +43,7 @@ interface ProjectBriefSectionProps {
   pdfErrorOverride?: string | null;
   isExportingDocxOverride?: boolean;
   docxErrorOverride?: string | null;
+  copyErrorOverride?: string | null;
   onGenerateBrief: () => void;
   onConfirmRegenerate: () => void;
   onCancelRegenerate: () => void;
@@ -236,6 +237,7 @@ export function ProjectBriefSection({
   pdfErrorOverride = null,
   isExportingDocxOverride = false,
   docxErrorOverride = null,
+  copyErrorOverride = null,
   onGenerateBrief,
   onConfirmRegenerate,
   onCancelRegenerate,
@@ -243,6 +245,7 @@ export function ProjectBriefSection({
   onRestoreGenerated,
 }: ProjectBriefSectionProps) {
   const [copied, setCopied] = useState(false);
+  const [copyError, setCopyError] = useState<string | null>(null);
   const [exportingFormat, setExportingFormat] = useState<"pdf" | "docx" | null>(
     null,
   );
@@ -251,6 +254,7 @@ export function ProjectBriefSection({
   const exportingPdf = exportingFormat === "pdf" || isExportingPdfOverride;
   const exportingDocx = exportingFormat === "docx" || isExportingDocxOverride;
   const isExportingAny = exportingPdf || exportingDocx;
+  const activeCopyError = copyError ?? copyErrorOverride;
   const activeExportError =
     exportError ?? pdfErrorOverride ?? docxErrorOverride;
 
@@ -271,13 +275,18 @@ export function ProjectBriefSection({
     const formatted = formatBriefAsText(editedBrief);
 
     try {
-      if (typeof navigator !== "undefined" && navigator.clipboard?.writeText) {
-        await navigator.clipboard.writeText(formatted);
+      if (typeof navigator === "undefined" || !navigator.clipboard?.writeText) {
+        throw new Error("Clipboard unavailable");
       }
+      await navigator.clipboard.writeText(formatted);
+      setCopyError(null);
       setCopied(true);
       setTimeout(() => setCopied(false), 2000);
     } catch {
       setCopied(false);
+      setCopyError(
+        "Unable to copy the brief to your clipboard. Check browser clipboard permissions or select and copy the text manually.",
+      );
     }
   }
 
@@ -568,6 +577,16 @@ export function ProjectBriefSection({
               <span>Retry</span>
             </button>
           )}
+        </div>
+      )}
+
+      {activeCopyError && (
+        <div
+          role="alert"
+          className="mt-4 flex items-start gap-2 rounded-xl border border-rose-400/35 bg-rose-500/12 px-4 py-3 text-xs text-rose-100"
+        >
+          <AlertCircleIcon className="mt-0.5 h-4 w-4 shrink-0 text-rose-300" />
+          <span>{activeCopyError}</span>
         </div>
       )}
 
