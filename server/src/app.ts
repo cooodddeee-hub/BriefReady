@@ -47,7 +47,10 @@ export function createApp(deps: AppDependencies = {}) {
     next();
   });
 
-  const allowedOrigin = deps.clientOrigin ?? env.CLIENT_ORIGIN;
+  const allowedOrigin = (deps.clientOrigin ?? env.CLIENT_ORIGIN).replace(
+    /\/+$/,
+    "",
+  );
 
   app.use(
     cors({

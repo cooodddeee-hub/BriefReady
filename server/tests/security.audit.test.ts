@@ -251,6 +251,17 @@ describe("Security, rate limiting & reliability audit", () => {
       devRes.headers.get("access-control-allow-origin"),
       "http://localhost:5173",
     );
+
+    const trailingSlashBaseUrl = startServer({
+      clientOrigin: "https://briefready.vercel.app/",
+    });
+    const trailingSlashRes = await fetch(`${trailingSlashBaseUrl}/api/health`, {
+      headers: { Origin: "https://briefready.vercel.app" },
+    });
+    assert.equal(
+      trailingSlashRes.headers.get("access-control-allow-origin"),
+      "https://briefready.vercel.app",
+    );
   });
 
   it("isolates rate limits per client IP via trustProxy=1 and resets after windowMs", async () => {

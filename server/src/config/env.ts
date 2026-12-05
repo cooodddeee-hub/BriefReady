@@ -15,7 +15,10 @@ const EnvSchema = z.object({
     .enum(["development", "test", "production"])
     .default("development"),
   PORT: z.coerce.number().int().min(1).max(65535).default(3001),
-  CLIENT_ORIGIN: z.url().default("http://localhost:5173"),
+  CLIENT_ORIGIN: z
+    .url()
+    .default("http://localhost:5173")
+    .transform((value) => value.replace(/\/+$/, "")),
   // Set to 1 when deployed behind a single trusted reverse proxy (never unrestricted true).
   TRUST_PROXY_HOPS: z.coerce.number().int().min(0).max(5).default(0),
   // Cloudflare Workers AI credentials remain optional at startup so /api/health
