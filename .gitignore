@@ -1,0 +1,34 @@
+# Dependencies
+node_modules/
+
+# Build outputs
+dist/
+build/
+.vite/
+*.tsbuildinfo
+
+# Environment files and secrets
+.env
+.env.*
+!.env.example
+!**/.env.example
+.dev.vars
+*.pem
+*.key
+*.crt
+*.secret
+
+# Logs
+logs/
+*.log
+npm-debug.log*
+
+# Editor and OS files
+.DS_Store
+.vscode/*
+!.vscode/extensions.json
+!.vscode/settings.json
+.idea/
+
+# Test coverage
+coverage/
