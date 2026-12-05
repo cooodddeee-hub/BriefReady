@@ -325,7 +325,7 @@ describe("POST /api/analyze", () => {
     assert.equal(body.error.includes("test-secret-token"), false);
   });
 
-  it("returns 504 on Cloudflare request timeout after 1 retry", async () => {
+  it("returns 504 on Cloudflare client timeout without duplicating the timed-out AI request", async () => {
     let calls = 0;
     const aiService = makeService((_input, init) => {
       calls++;
@@ -345,7 +345,7 @@ describe("POST /api/analyze", () => {
       body: JSON.stringify({ request: SAMPLE_REQUEST }),
     });
 
-    assert.equal(calls, 2);
+    assert.equal(calls, 1);
     assert.equal(res.status, 504);
     const body = (await res.json()) as { code: string };
     assert.equal(body.code, "AI_TIMEOUT");

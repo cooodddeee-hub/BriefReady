@@ -9,8 +9,9 @@ const server = app.listen(env.PORT, "0.0.0.0", () => {
   );
 });
 
-server.requestTimeout = 60_000;
+server.requestTimeout = 95_000;
 server.headersTimeout = 15_000;
+server.keepAliveTimeout = 65_000;
 
 server.on("error", (error: NodeJS.ErrnoException) => {
   console.error(`[briefready-api] server error: ${error.code ?? error.message}`);

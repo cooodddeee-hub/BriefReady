@@ -34,8 +34,8 @@ const EnvSchema = z.object({
     .number()
     .int()
     .min(500)
-    .max(60000)
-    .default(15000),
+    .max(90000)
+    .default(45000),
   CLOUDFLARE_AI_MAX_TOKENS: z.coerce
     .number()
     .int()

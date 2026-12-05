@@ -301,7 +301,7 @@ describe("CloudflareAiService", () => {
     assert.equal(result.testResult, "Recovered on retry");
   });
 
-  it("aborts and retries once on request timeout, returning AI_TIMEOUT (504)", async () => {
+  it("aborts on client request timeout without duplicating the timed-out AI call, returning retryable AI_TIMEOUT (504)", async () => {
     let calls = 0;
     const service = createCloudflareAiService({
       config: {
@@ -329,10 +329,102 @@ describe("CloudflareAiService", () => {
         assert.ok(err instanceof AiServiceError);
         assert.equal(err.code, "AI_TIMEOUT");
         assert.equal(err.statusCode, 504);
+        assert.equal(err.retryable, true);
+        return true;
+      },
+    );
+    assert.equal(calls, 1);
+  });
+
+  it("retries once on fast upstream 408 timeout and fails with 504 AI_TIMEOUT after 2 attempts", async () => {
+    let calls = 0;
+    const service = createCloudflareAiService({
+      config: makeConfig(),
+      fetchFn: async () => {
+        calls++;
+        return new Response("Request Timeout", { status: 408 });
+      },
+    });
+
+    await assert.rejects(
+      () => service.runSmokeTest("Say hello to BriefReady"),
+      (err: unknown) => {
+        assert.ok(err instanceof AiServiceError);
+        assert.equal(err.code, "AI_TIMEOUT");
+        assert.equal(err.statusCode, 504);
+        assert.equal(err.retryable, true);
         return true;
       },
     );
     assert.equal(calls, 2);
+  });
+
+  it("applies 45s minimum timeout floor for production configs and logs sanitized AI diagnostics", async () => {
+    const capturedLogs: string[] = [];
+    const origInfo = console.info;
+    const origError = console.error;
+    console.info = (...args: unknown[]) => {
+      capturedLogs.push(args.map(String).join(" "));
+    };
+    console.error = (...args: unknown[]) => {
+      capturedLogs.push(args.map(String).join(" "));
+    };
+
+    const sensitiveUserText = "Build confidential fintech portal for Acme Corp";
+
+    try {
+      const service = createCloudflareAiService({
+        config: {
+          accountId: TEST_ACCOUNT_ID,
+          apiToken: TEST_API_TOKEN,
+          model: TEST_MODEL,
+          timeoutMs: 15000,
+          retryDelayMs: 0,
+        },
+        fetchFn: async () =>
+          new Response(
+            JSON.stringify({
+              success: true,
+              result: {
+                response: {
+                  confirmed: [
+                    {
+                      id: "conf-1",
+                      title: "Fintech Portal",
+                      description: "Build fintech portal.",
+                      priority: "high",
+                      evidence: "confidential fintech portal",
+                    },
+                  ],
+                  unclear: [],
+                  missing: [],
+                },
+              },
+            }),
+            { status: 200 },
+          ),
+      });
+
+      const analysis = await service.analyzeRequest(sensitiveUserText);
+      assert.equal(analysis.confirmed.length, 1);
+    } finally {
+      console.info = origInfo;
+      console.error = origError;
+    }
+
+    const combined = capturedLogs.join("\n");
+    assert.match(combined, /event=attempt_start/);
+    assert.match(combined, /operation=analyze_request/);
+    assert.match(combined, /timeoutMs=45000/);
+    assert.match(combined, /requestId=[a-f0-9-]+/);
+    assert.match(combined, /event=request_success/);
+    assert.match(combined, /elapsedMs=\d+/);
+    assert.match(combined, /status=200/);
+    assert.match(combined, /code=OK/);
+    assert.equal(combined.includes(TEST_API_TOKEN), false);
+    assert.equal(combined.includes(TEST_ACCOUNT_ID), false);
+    assert.equal(combined.includes("Authorization"), false);
+    assert.equal(combined.includes(sensitiveUserText), false);
   });
 
   it("retries once on Cloudflare 429 rate-limit responses and stops after 2 attempts", async () => {

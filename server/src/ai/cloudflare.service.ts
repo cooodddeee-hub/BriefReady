@@ -1,3 +1,4 @@
+import crypto from "node:crypto";
 import type {
   AiTestResponse,
   AnalyzeResponse,
@@ -37,7 +38,14 @@ import { normalizeAndValidateQuestions } from "./questions.guard.js";
 const CLOUDFLARE_API_BASE = "https://api.cloudflare.com/client/v4";
 const DEFAULT_RETRY_DELAY_MS = 250;
 const DEFAULT_MAX_TOKENS = 2048;
+const MIN_PRODUCTION_AI_TIMEOUT_MS = 45_000;
 const MAX_TRANSIENT_RETRIES = 1;
+
+export type AiOperationName =
+  | "smoke_test"
+  | "analyze_request"
+  | "generate_questions"
+  | "generate_brief";
 
 const PLACEHOLDER_CREDENTIALS = new Set([
   "your_cloudflare_account_id",
@@ -78,53 +86,104 @@ function buildCloudflareRunUrl(accountId: string, model: string): string {
   return `${CLOUDFLARE_API_BASE}/accounts/${safeAccountId}/ai/run/${model}`;
 }
 
-function classifyHttpError(status: number, model: string): AiServiceError {
-  console.error(
-    `[ai] stage=http_status status=${status} model=${model}`,
-  );
+interface ClassifiedAttemptError {
+  error: AiServiceError;
+  httpStatus: number | null;
+  reason: string;
+  autoRetry: boolean;
+}
 
+function classifyHttpError(status: number): ClassifiedAttemptError {
   if (status === 401 || status === 403) {
-    return new AiServiceError({
-      code: "AI_AUTH_ERROR",
-      statusCode: 502,
-      message: "Cloudflare Workers AI authentication failed.",
-      retryable: false,
-    });
+    return {
+      error: new AiServiceError({
+        code: "AI_AUTH_ERROR",
+        statusCode: 502,
+        message: "Cloudflare Workers AI authentication failed.",
+        retryable: false,
+      }),
+      httpStatus: status,
+      reason: "auth_failed",
+      autoRetry: false,
+    };
   }
 
   if (status === 400 || status === 404 || status === 422) {
-    return new AiServiceError({
-      code: "AI_BAD_REQUEST",
-      statusCode: 502,
-      message: "Cloudflare Workers AI rejected the request.",
-      retryable: false,
-    });
+    return {
+      error: new AiServiceError({
+        code: "AI_BAD_REQUEST",
+        statusCode: 502,
+        message: "Cloudflare Workers AI rejected the request.",
+        retryable: false,
+      }),
+      httpStatus: status,
+      reason: status === 404 ? "invalid_model_or_route" : "bad_request",
+      autoRetry: false,
+    };
   }
 
   if (status === 408) {
-    return new AiServiceError({
-      code: "AI_TIMEOUT",
-      statusCode: 504,
-      message: "Cloudflare Workers AI request timed out.",
-      retryable: true,
-    });
+    return {
+      error: new AiServiceError({
+        code: "AI_TIMEOUT",
+        statusCode: 504,
+        message: "Cloudflare Workers AI request timed out.",
+        retryable: true,
+      }),
+      httpStatus: status,
+      reason: "upstream_408_timeout",
+      autoRetry: true,
+    };
   }
 
-  if (status === 429 || status >= 500) {
-    return new AiServiceError({
+  if (status === 429) {
+    return {
+      error: new AiServiceError({
+        code: "AI_PROVIDER_ERROR",
+        statusCode: 502,
+        message: "Cloudflare Workers AI is temporarily unavailable.",
+        retryable: true,
+      }),
+      httpStatus: status,
+      reason: "rate_limited",
+      autoRetry: true,
+    };
+  }
+
+  if (status >= 500) {
+    return {
+      error: new AiServiceError({
+        code: "AI_PROVIDER_ERROR",
+        statusCode: 502,
+        message: "Cloudflare Workers AI is temporarily unavailable.",
+        retryable: true,
+      }),
+      httpStatus: status,
+      reason: "upstream_5xx",
+      autoRetry: true,
+    };
+  }
+
+  return {
+    error: new AiServiceError({
       code: "AI_PROVIDER_ERROR",
       statusCode: 502,
-      message: "Cloudflare Workers AI is temporarily unavailable.",
-      retryable: true,
-    });
-  }
+      message: "Cloudflare Workers AI returned an unexpected error.",
+      retryable: false,
+    }),
+    httpStatus: status,
+    reason: "unexpected_http_status",
+    autoRetry: false,
+  };
+}
 
-  return new AiServiceError({
-    code: "AI_PROVIDER_ERROR",
-    statusCode: 502,
-    message: "Cloudflare Workers AI returned an unexpected error.",
-    retryable: false,
-  });
+class AttemptFailure extends Error {
+  readonly classified: ClassifiedAttemptError;
+
+  constructor(classified: ClassifiedAttemptError) {
+    super(classified.error.message);
+    this.classified = classified;
+  }
 }
 
 function delay(ms: number): Promise<void> {
@@ -150,8 +209,17 @@ export class CloudflareAiService implements AiService {
     };
   }
 
+  private resolveOperationTimeoutMs(): number {
+    // Preserve sub-5s timeouts used in deterministic unit tests while ensuring
+    // production deployments allow enough headroom for guided 70B JSON generation.
+    return this.config.timeoutMs >= 5000
+      ? Math.max(this.config.timeoutMs, MIN_PRODUCTION_AI_TIMEOUT_MS)
+      : this.config.timeoutMs;
+  }
+
   async runSmokeTest(message: string): Promise<AiTestResponse> {
     return this.runJsonPrompt({
+      operation: "smoke_test",
       messages: buildAiSmokeTestMessages(message),
       responseFormat: {
         type: "json_schema",
@@ -165,12 +233,14 @@ export class CloudflareAiService implements AiService {
   async analyzeRequest(originalRequest: string): Promise<AnalyzeResponse> {
     const model = this.config.model.trim();
     const rawAnalysis = await this.runJsonPrompt({
+      operation: "analyze_request",
       messages: buildRequirementAnalysisMessages(originalRequest),
       responseFormat: {
         type: "json_schema",
         json_schema: AI_ANALYSIS_JSON_SCHEMA,
       },
       maxTokens: this.config.maxTokens ?? DEFAULT_MAX_TOKENS,
+      timeoutMs: this.resolveOperationTimeoutMs(),
       parseEnvelope: parseRawAnalysisOutput,
     });
 
@@ -221,12 +291,14 @@ export class CloudflareAiService implements AiService {
 
     const minItems = Math.min(3, unresolvedCount);
     const rawQuestions = await this.runJsonPrompt({
+      operation: "generate_questions",
       messages: buildClarificationQuestionsMessages(originalRequest, analysis),
       responseFormat: {
         type: "json_schema",
         json_schema: buildQuestionsJsonSchema(minItems),
       },
       maxTokens: Math.min(this.config.maxTokens ?? DEFAULT_MAX_TOKENS, 1800),
+      timeoutMs: this.resolveOperationTimeoutMs(),
       parseEnvelope: parseRawQuestionsOutput,
     });
 
@@ -242,18 +314,18 @@ export class CloudflareAiService implements AiService {
     analysis: AnalyzeResponse,
   ): Promise<BriefGenerateResponse> {
     const model = this.config.model.trim();
-    const briefTimeoutMs =
-      this.config.timeoutMs >= 5000
-        ? Math.max(this.config.timeoutMs, 35000)
-        : this.config.timeoutMs;
     const rawBrief = await this.runJsonPrompt({
+      operation: "generate_brief",
       messages: buildProjectBriefMessages(originalRequest, analysis),
       responseFormat: {
         type: "json_schema",
         json_schema: AI_BRIEF_JSON_SCHEMA,
       },
-      maxTokens: Math.min(Math.max(this.config.maxTokens ?? DEFAULT_MAX_TOKENS, 1800), 2200),
-      timeoutMs: briefTimeoutMs,
+      maxTokens: Math.min(
+        Math.max(this.config.maxTokens ?? DEFAULT_MAX_TOKENS, 1800),
+        2200,
+      ),
+      timeoutMs: this.resolveOperationTimeoutMs(),
       parseEnvelope: parseRawBriefOutput,
     });
 
@@ -272,15 +344,19 @@ export class CloudflareAiService implements AiService {
   }
 
   private async runJsonPrompt<T>(options: {
+    operation: AiOperationName;
     messages: CloudflareChatMessage[];
     responseFormat: CloudflareRunPayload["response_format"];
     maxTokens: number;
     timeoutMs?: number;
     parseEnvelope: (envelopePayload: unknown) => T;
   }): Promise<T> {
+    const requestId = crypto.randomUUID().slice(0, 8);
     const accountId = this.config.accountId?.trim();
     const apiToken = this.config.apiToken?.trim();
     const model = this.config.model.trim();
+    const effectiveTimeoutMs = options.timeoutMs ?? this.config.timeoutMs;
+    const maxAttempts = MAX_TRANSIENT_RETRIES + 1;
 
     if (
       isMissingOrPlaceholder(accountId) ||
@@ -288,6 +364,9 @@ export class CloudflareAiService implements AiService {
       !accountId ||
       !apiToken
     ) {
+      console.error(
+        `[ai] event=request_failed requestId=${requestId} operation=${options.operation} model=${model || "unset"} attempt=0 elapsedMs=0 status=none code=AI_MISSING_CREDENTIALS reason=missing_credentials`,
+      );
       throw new AiServiceError({
         code: "AI_MISSING_CREDENTIALS",
         statusCode: 503,
@@ -298,6 +377,9 @@ export class CloudflareAiService implements AiService {
     }
 
     if (!isValidModelIdentifier(model)) {
+      console.error(
+        `[ai] event=request_failed requestId=${requestId} operation=${options.operation} model=invalid attempt=0 elapsedMs=0 status=none code=AI_BAD_REQUEST reason=invalid_model`,
+      );
       throw new AiServiceError({
         code: "AI_BAD_REQUEST",
         statusCode: 502,
@@ -320,37 +402,70 @@ export class CloudflareAiService implements AiService {
     };
 
     const retryDelayMs = this.config.retryDelayMs ?? DEFAULT_RETRY_DELAY_MS;
+    const totalStartMs = Date.now();
     let lastError: AiServiceError | null = null;
 
-    for (let attempt = 0; attempt <= MAX_TRANSIENT_RETRIES; attempt++) {
+    for (let attempt = 0; attempt < maxAttempts; attempt++) {
       if (attempt > 0) {
         await delay(retryDelayMs);
       }
 
+      const attemptNum = attempt + 1;
+      const attemptStartMs = Date.now();
+
+      console.info(
+        `[ai] event=attempt_start requestId=${requestId} operation=${options.operation} model=${model} attempt=${attemptNum}/${maxAttempts} timeoutMs=${effectiveTimeoutMs} maxTokens=${options.maxTokens}`,
+      );
+
       try {
-        return await this.executeSingleRequest(
+        const result = await this.executeSingleRequest(
           url,
           apiToken,
-          model,
           payload,
-          options.timeoutMs ?? this.config.timeoutMs,
+          effectiveTimeoutMs,
           options.parseEnvelope,
         );
+        const totalElapsedMs = Date.now() - totalStartMs;
+        console.info(
+          `[ai] event=request_success requestId=${requestId} operation=${options.operation} model=${model} attempt=${attemptNum}/${maxAttempts} elapsedMs=${totalElapsedMs} status=200 code=OK`,
+        );
+        return result;
       } catch (error) {
-        const aiError =
-          error instanceof AiServiceError
-            ? error
-            : new AiServiceError({
-                code: "AI_PROVIDER_ERROR",
-                statusCode: 502,
-                message: "Unexpected error communicating with AI provider.",
-                retryable: false,
-              });
+        const attemptElapsedMs = Date.now() - attemptStartMs;
+        const totalElapsedMs = Date.now() - totalStartMs;
 
-        lastError = aiError;
+        const classified: ClassifiedAttemptError =
+          error instanceof AttemptFailure
+            ? error.classified
+            : error instanceof AiServiceError
+              ? {
+                  error,
+                  httpStatus: 200,
+                  reason: "invalid_model_output",
+                  autoRetry: false,
+                }
+              : {
+                  error: new AiServiceError({
+                    code: "AI_PROVIDER_ERROR",
+                    statusCode: 502,
+                    message: "Unexpected error communicating with AI provider.",
+                    retryable: false,
+                  }),
+                  httpStatus: null,
+                  reason: "unexpected_exception",
+                  autoRetry: false,
+                };
 
-        if (!aiError.retryable || attempt >= MAX_TRANSIENT_RETRIES) {
-          throw aiError;
+        lastError = classified.error;
+        const canRetry =
+          classified.autoRetry && attempt < MAX_TRANSIENT_RETRIES;
+
+        console.error(
+          `[ai] event=attempt_error requestId=${requestId} operation=${options.operation} model=${model} attempt=${attemptNum}/${maxAttempts} elapsedMs=${attemptElapsedMs} totalElapsedMs=${totalElapsedMs} status=${classified.httpStatus ?? "none"} code=${classified.error.code} reason=${classified.reason} willRetry=${canRetry}`,
+        );
+
+        if (!canRetry) {
+          throw classified.error;
         }
       }
     }
@@ -368,7 +483,6 @@ export class CloudflareAiService implements AiService {
   private async executeSingleRequest<T>(
     url: string,
     apiToken: string,
-    model: string,
     payload: CloudflareRunPayload,
     timeoutMs: number,
     parseEnvelope: (envelopePayload: unknown) => T,
@@ -395,44 +509,54 @@ export class CloudflareAiService implements AiService {
         controller.signal.aborted ||
         (error instanceof Error && error.name === "AbortError")
       ) {
-        console.error(`[ai] stage=http_request reason=timeout model=${model}`);
-        throw new AiServiceError({
-          code: "AI_TIMEOUT",
-          statusCode: 504,
-          message: "Cloudflare Workers AI request timed out.",
-          retryable: true,
+        // Keep retryable=true so users can retry from the UI, while avoiding
+        // automatic duplicate 70B requests after waiting out a full request timeout.
+        throw new AttemptFailure({
+          error: new AiServiceError({
+            code: "AI_TIMEOUT",
+            statusCode: 504,
+            message: "Cloudflare Workers AI request timed out.",
+            retryable: true,
+          }),
+          httpStatus: null,
+          reason: "client_abort_timeout",
+          autoRetry: false,
         });
       }
 
-      console.error(
-        `[ai] stage=http_request reason=network_error model=${model}`,
-      );
-      throw new AiServiceError({
-        code: "AI_PROVIDER_ERROR",
-        statusCode: 502,
-        message: "Failed to reach Cloudflare Workers AI service.",
-        retryable: true,
+      throw new AttemptFailure({
+        error: new AiServiceError({
+          code: "AI_PROVIDER_ERROR",
+          statusCode: 502,
+          message: "Failed to reach Cloudflare Workers AI service.",
+          retryable: true,
+        }),
+        httpStatus: null,
+        reason: "network_error",
+        autoRetry: true,
       });
     } finally {
       clearTimeout(timer);
     }
 
     if (!response.ok) {
-      throw classifyHttpError(response.status, model);
+      throw new AttemptFailure(classifyHttpError(response.status));
     }
 
     let jsonEnvelope: unknown;
     try {
       jsonEnvelope = await response.json();
     } catch {
-      console.error(
-        `[ai] stage=http_body_parse status=${response.status} model=${model}`,
-      );
-      throw new AiServiceError({
-        code: "AI_INVALID_RESPONSE",
-        statusCode: 502,
-        message: "Cloudflare Workers AI returned invalid JSON.",
-        retryable: false,
+      throw new AttemptFailure({
+        error: new AiServiceError({
+          code: "AI_INVALID_RESPONSE",
+          statusCode: 502,
+          message: "Cloudflare Workers AI returned invalid JSON.",
+          retryable: false,
+        }),
+        httpStatus: response.status,
+        reason: "http_body_invalid_json",
+        autoRetry: false,
       });
     }
 
