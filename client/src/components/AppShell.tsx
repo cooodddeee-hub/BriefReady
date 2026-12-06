@@ -1,4 +1,4 @@
-import { useEffect, useState, type ReactNode } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import {
   ClipboardListIcon,
   FileTextIcon,
@@ -9,7 +9,6 @@ import {
 } from "./Icons";
 
 export type ApiHealthState = "idle" | "checking" | "online" | "offline";
-
 export type NavSectionId = "workspace" | "analysis" | "features";
 
 interface NavItem {
@@ -20,24 +19,9 @@ interface NavItem {
 }
 
 const NAV_ITEMS: NavItem[] = [
-  {
-    id: "workspace",
-    label: "Request Workspace",
-    href: "#workspace",
-    icon: (props) => <SparklesIcon {...props} />,
-  },
-  {
-    id: "analysis",
-    label: "Analysis Output",
-    href: "#analysis",
-    icon: (props) => <ClipboardListIcon {...props} />,
-  },
-  {
-    id: "features",
-    label: "How It Works",
-    href: "#features",
-    icon: (props) => <LayersIcon {...props} />,
-  },
+  { id: "workspace", label: "Request", href: "#workspace", icon: (props) => <SparklesIcon {...props} /> },
+  { id: "analysis", label: "Findings", href: "#analysis", icon: (props) => <ClipboardListIcon {...props} /> },
+  { id: "features", label: "How it works", href: "#features", icon: (props) => <LayersIcon {...props} /> },
 ];
 
 interface AppShellProps {
@@ -50,18 +34,14 @@ interface AppShellProps {
 
 function BrandMark() {
   return (
-    <div className="flex items-center gap-3">
-      <div className="relative flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-white/20 bg-gradient-to-br from-[#7657F6] via-[#5949DB] to-[#27C6D9] text-[#F5F7FF] shadow-md shadow-[#7657F6]/30">
-        <FileTextIcon className="h-4 w-4" />
-      </div>
-      <div className="flex flex-col">
-        <span className="text-sm font-semibold tracking-tight text-[#F5F7FF]">
-          BriefReady
-        </span>
-        <span className="text-[11px] font-medium text-[#A6B1C9]">
-          Project Brief Studio
-        </span>
-      </div>
+    <div className="flex min-w-0 items-center gap-2.5">
+      <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-[#D5CFC1] bg-[#FFFCF5] text-[#A54827] shadow-[0_3px_0_#E6DFD3]">
+        <FileTextIcon className="h-5 w-5" />
+      </span>
+      <span className="flex min-w-0 flex-col leading-tight">
+        <span className="font-semibold tracking-tight text-[#22251F]">BriefReady</span>
+        <span className="hidden text-xs text-[#53594F] sm:block">Project Brief Studio</span>
+      </span>
     </div>
   );
 }
@@ -73,47 +53,29 @@ function ApiStatusBadge({
   status: ApiHealthState;
   onClick: () => void;
 }) {
-  const config: Record<
-    ApiHealthState,
-    { label: string; dotClass: string; badgeClass: string }
-  > = {
-    idle: {
-      label: "API Ready Check",
-      dotClass: "bg-[#A6B1C9]",
-      badgeClass:
-        "border-white/15 bg-[#151F38]/80 text-[#A6B1C9] hover:border-white/25 hover:text-[#F5F7FF]",
-    },
-    checking: {
-      label: "Checking API...",
-      dotClass: "bg-[#27C6D9] animate-pulse",
-      badgeClass:
-        "border-[#7657F6]/40 bg-[#7657F6]/15 text-[#E1DCFF]",
-    },
-    online: {
-      label: "API Connected",
-      dotClass: "bg-emerald-400",
-      badgeClass:
-        "border-emerald-400/35 bg-emerald-500/12 text-emerald-200 hover:bg-emerald-500/20",
-    },
-    offline: {
-      label: "API Unreachable",
-      dotClass: "bg-amber-400",
-      badgeClass:
-        "border-amber-400/35 bg-amber-500/12 text-amber-200 hover:bg-amber-500/20",
-    },
+  const config: Record<ApiHealthState, { label: string; state: string }> = {
+    idle: { label: "Check API", state: "idle" },
+    checking: { label: "Checking…", state: "checking" },
+    online: { label: "API connected", state: "online" },
+    offline: { label: "API unavailable", state: "offline" },
   };
-
   const current = config[status];
 
   return (
     <button
       type="button"
       onClick={onClick}
-      className={`inline-flex items-center gap-2 rounded-full border px-3 py-1.5 text-xs font-medium transition focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#27C6D9] cursor-pointer ${current.badgeClass}`}
+      aria-label={`${current.label}. Check backend health`}
       title="Check backend /api/health status"
+      data-state={current.state}
+      className="inline-flex min-h-11 shrink-0 items-center gap-2 rounded-full border border-[#D5CFC1] bg-[#FFFCF5] px-3 text-xs font-medium text-[#4C5148] shadow-sm transition-colors hover:border-[#A54827]/50 hover:text-[#22251F] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#A54827]"
     >
-      <span className={`h-2 w-2 rounded-full ${current.dotClass}`} />
-      <span>{current.label}</span>
+      <span
+        aria-hidden="true"
+        className={`h-2.5 w-2.5 rounded-full ${status === "online" ? "bg-[#53664A]" : status === "offline" ? "bg-[#8F3D35]" : status === "checking" ? "bg-[#A54827]" : "bg-[#8C9086]"}`}
+      />
+      <span className="hidden min-[390px]:inline">{current.label}</span>
+      <span className="min-[390px]:hidden">API</span>
     </button>
   );
 }
@@ -126,20 +88,42 @@ export function AppShell({
   children,
 }: AppShellProps) {
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+  const menuRef = useRef<HTMLElement | null>(null);
+  const triggerRef = useRef<HTMLButtonElement | null>(null);
+  const closeRef = useRef<HTMLButtonElement | null>(null);
 
   useEffect(() => {
-    if (!mobileMenuOpen) {
-      return;
-    }
+    if (!mobileMenuOpen) return;
+    closeRef.current?.focus();
 
     function handleKeyDown(event: KeyboardEvent) {
       if (event.key === "Escape") {
         setMobileMenuOpen(false);
+        return;
+      }
+      if (event.key !== "Tab" || !menuRef.current) return;
+      const focusable = Array.from(
+        menuRef.current.querySelectorAll<HTMLElement>(
+          'a[href], button:not([disabled])',
+        ),
+      );
+      if (focusable.length === 0) return;
+      const first = focusable[0];
+      const last = focusable[focusable.length - 1];
+      if (event.shiftKey && document.activeElement === first) {
+        event.preventDefault();
+        last.focus();
+      } else if (!event.shiftKey && document.activeElement === last) {
+        event.preventDefault();
+        first.focus();
       }
     }
 
     window.addEventListener("keydown", handleKeyDown);
-    return () => window.removeEventListener("keydown", handleKeyDown);
+    return () => {
+      window.removeEventListener("keydown", handleKeyDown);
+      if (mobileMenuOpen) triggerRef.current?.focus();
+    };
   }, [mobileMenuOpen]);
 
   function handleNavClick(id: NavSectionId) {
@@ -147,179 +131,96 @@ export function AppShell({
     setMobileMenuOpen(false);
   }
 
-  const sidebarContent = (
-    <div className="flex h-full flex-col justify-between p-4">
-      <div>
-        <div className="px-2 py-2">
-          <BrandMark />
-        </div>
-
-        <div className="mt-6">
-          <p className="px-3 text-[11px] font-semibold uppercase tracking-[0.16em] text-[#A6B1C9]/75">
-            Workspace
-          </p>
-          <nav className="mt-2.5 space-y-1" aria-label="Main navigation">
-            {NAV_ITEMS.map((item) => {
-              const isActive = activeSection === item.id;
-              return (
-                <a
-                  key={item.id}
-                  href={item.href}
-                  onClick={() => handleNavClick(item.id)}
-                  className={`flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-medium transition ${
-                    isActive
-                      ? "border border-[#7657F6]/35 bg-[#7657F6]/15 text-[#F5F7FF] shadow-xs"
-                      : "border border-transparent text-[#A6B1C9] hover:bg-white/6 hover:text-[#F5F7FF]"
-                  }`}
-                >
-                  {item.icon({
-                    className: `h-4 w-4 shrink-0 ${
-                      isActive ? "text-[#27C6D9]" : "text-[#A6B1C9]/75"
-                    }`,
-                  })}
-                  <span>{item.label}</span>
-                </a>
-              );
-            })}
-          </nav>
-        </div>
-      </div>
-
-      <div className="rounded-xl border border-white/10 bg-[#151F38]/70 p-3.5">
-        <div className="flex items-center justify-between gap-2">
-          <p className="text-xs font-semibold text-[#F5F7FF]">BriefReady</p>
-          <span className="rounded-full border border-[#7657F6]/35 bg-[#7657F6]/15 px-2 py-0.5 text-[10px] font-medium text-[#D8CFFF]">
-            Team S8UL
-          </span>
-        </div>
-        <p className="mt-1.5 text-xs leading-relaxed text-[#A6B1C9]">
-          Turn Unclear Requests Into Clear Project Plans.
-        </p>
-        <p className="mt-2 border-t border-white/10 pt-2 text-[11px] font-medium text-[#27C6D9]/90">
-          CodeAstra India 2026
-        </p>
-      </div>
-    </div>
+  const navigation = (mobile = false) => (
+    <nav
+      aria-label={mobile ? "Mobile navigation" : "Main navigation"}
+      className={mobile ? "flex flex-col gap-1" : "hidden items-center gap-1 md:flex"}
+    >
+      {NAV_ITEMS.map((item, index) => (
+        <a
+          key={item.id}
+          href={item.href}
+          aria-current={activeSection === item.id ? "location" : undefined}
+          onClick={() => handleNavClick(item.id)}
+          className={`inline-flex min-h-11 items-center gap-2 rounded-full px-3.5 text-sm transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#A54827] ${
+            activeSection === item.id
+              ? "bg-[#22251F] text-[#FFFCF5] shadow-sm"
+              : "text-[#4C5148] hover:bg-[#E8E2D6] hover:text-[#22251F]"
+          } ${mobile ? "w-full rounded-xl px-3" : ""}`}
+        >
+          {mobile && <span className="text-xs text-[#A54827]">0{index + 1}</span>}
+          <span>{item.label}</span>
+          {mobile && item.icon({ className: "ml-auto h-4 w-4 text-[#53594F]" })}
+        </a>
+      ))}
+    </nav>
   );
 
   return (
-    <div className="relative min-h-screen overflow-x-clip bg-[#0B1020] text-[#F5F7FF] flex">
-      {/* Ambient Non-Blocking Background Glow & Subtle Grid */}
-      <div
-        aria-hidden="true"
-        className="pointer-events-none fixed inset-0 z-0 overflow-hidden"
-      >
-        <div className="brief-grid-bg absolute inset-0 opacity-60" />
-        <div
-          className="absolute -top-44 left-1/3 h-[34rem] w-[34rem] rounded-full blur-[140px]"
-          style={{
-            background:
-              "radial-gradient(circle, rgba(118, 87, 246, 0.22) 0%, transparent 72%)",
-          }}
-        />
-        <div
-          className="absolute top-1/3 -right-32 h-[28rem] w-[28rem] rounded-full blur-[140px]"
-          style={{
-            background:
-              "radial-gradient(circle, rgba(39, 198, 217, 0.14) 0%, transparent 72%)",
-          }}
-        />
-      </div>
+    <div className="min-h-screen overflow-x-clip bg-[#F3EFE6] text-[#22251F]">
+      <header className="sticky top-0 z-30 border-b border-[#D5CFC1] bg-[#F3EFE6]/95 shadow-[0_5px_20px_-20px_rgba(34,37,31,0.6)] backdrop-blur-sm">
+        <div className="mx-auto flex h-[4.5rem] max-w-7xl items-center justify-between gap-3 px-4 sm:px-6 lg:px-8">
+          <div className="flex min-w-0 items-center gap-3">
+            <button
+              ref={triggerRef}
+              type="button"
+              onClick={() => setMobileMenuOpen(true)}
+              className="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-xl border border-[#D5CFC1] bg-[#FFFCF5] text-[#22251F] shadow-sm transition hover:border-[#A54827]/45 hover:text-[#A54827] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#A54827] md:hidden"
+              aria-label="Open navigation menu"
+              aria-expanded={mobileMenuOpen}
+            >
+              <MenuIcon className="h-5 w-5" />
+            </button>
+            <BrandMark />
+          </div>
 
-      {/* Desktop Sidebar */}
-      <aside className="hidden lg:fixed lg:inset-y-0 lg:left-0 lg:z-20 lg:flex lg:w-64 lg:flex-col border-r border-white/10 bg-[#111A30]/95 backdrop-blur-xl">
-        {sidebarContent}
-      </aside>
+          {navigation()}
 
-      {/* Mobile Navigation Drawer */}
+          <ApiStatusBadge status={apiHealth} onClick={onCheckApiHealth} />
+        </div>
+      </header>
+
       {mobileMenuOpen && (
         <div
-          className="fixed inset-0 z-40 lg:hidden"
+          className="fixed inset-0 z-50 md:hidden"
           role="dialog"
           aria-modal="true"
-          aria-label="Mobile navigation menu"
+          aria-label="BriefReady navigation"
         >
-          <div
-            className="fixed inset-0 bg-[#050814]/75 backdrop-blur-xs"
+          <button
+            type="button"
+            aria-label="Close navigation menu"
+            className="absolute inset-0 h-full w-full cursor-default bg-[#22251F]/35"
             onClick={() => setMobileMenuOpen(false)}
           />
-          <aside className="fixed inset-y-0 left-0 z-50 w-72 border-r border-white/12 bg-[#111A30] shadow-2xl">
-            <div className="flex items-center justify-end px-4 pt-3">
+          <aside
+            ref={menuRef}
+            className="relative z-10 min-h-full w-[min(21rem,88vw)] border-r border-[#D5CFC1] bg-[#F3EFE6] p-5 shadow-[12px_0_32px_-20px_rgba(34,37,31,0.45)]"
+          >
+            <div className="mb-8 flex items-center justify-between gap-3">
+              <BrandMark />
               <button
+                ref={closeRef}
                 type="button"
                 onClick={() => setMobileMenuOpen(false)}
-                className="inline-flex h-8 w-8 items-center justify-center rounded-lg text-[#A6B1C9] hover:bg-white/10 hover:text-[#F5F7FF] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#27C6D9] cursor-pointer"
+                className="inline-flex h-11 w-11 items-center justify-center rounded-xl border border-[#D5CFC1] bg-[#FFFCF5] text-[#22251F] hover:text-[#A54827] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#A54827]"
                 aria-label="Close navigation menu"
               >
                 <XIcon className="h-5 w-5" />
               </button>
             </div>
-            <div className="h-[calc(100%-3rem)]">{sidebarContent}</div>
+            {navigation(true)}
+            <div className="mt-8 border-t border-[#D5CFC1] pt-4 text-xs leading-relaxed text-[#53594F]">
+              <p className="font-semibold text-[#22251F]">Team S8UL</p>
+              <p className="mt-1">Turn unclear requests into clear project plans.</p>
+            </div>
           </aside>
         </div>
       )}
 
-      {/* Main Content Area */}
-      <div className="relative z-10 flex flex-1 flex-col lg:pl-64 min-w-0">
-        <header className="sticky top-0 z-30 border-b border-white/10 bg-[#0B1020]/90 backdrop-blur-xl">
-          <div className="mx-auto flex h-16 max-w-6xl items-center justify-between gap-4 px-4 sm:px-6 lg:px-8">
-            <div className="flex items-center gap-3">
-              <button
-                type="button"
-                onClick={() => setMobileMenuOpen(true)}
-                className="inline-flex h-9 w-9 items-center justify-center rounded-lg border border-white/15 bg-[#151F38] text-[#A6B1C9] hover:border-white/25 hover:text-[#F5F7FF] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#27C6D9] lg:hidden cursor-pointer"
-                aria-label="Open navigation menu"
-              >
-                <MenuIcon className="h-5 w-5" />
-              </button>
-
-              <div className="lg:hidden">
-                <BrandMark />
-              </div>
-
-              <div className="hidden lg:flex lg:items-center lg:gap-2">
-                <span className="text-sm font-semibold text-[#F5F7FF]">
-                  BriefReady
-                </span>
-                <span className="text-white/25">/</span>
-                <span className="text-sm text-[#A6B1C9]">
-                  Project Brief Studio
-                </span>
-              </div>
-            </div>
-
-            <nav
-              className="hidden md:flex items-center gap-1"
-              aria-label="Header navigation"
-            >
-              {NAV_ITEMS.map((item) => (
-                <a
-                  key={item.id}
-                  href={item.href}
-                  onClick={() => onSelectSection(item.id)}
-                  className={`rounded-lg px-3 py-1.5 text-xs font-medium transition ${
-                    activeSection === item.id
-                      ? "bg-[#7657F6]/20 text-[#F5F7FF] ring-1 ring-[#7657F6]/35"
-                      : "text-[#A6B1C9] hover:bg-white/6 hover:text-[#F5F7FF]"
-                  }`}
-                >
-                  {item.label}
-                </a>
-              ))}
-            </nav>
-
-            <div className="flex items-center gap-3">
-              <ApiStatusBadge status={apiHealth} onClick={onCheckApiHealth} />
-            </div>
-          </div>
-        </header>
-
-        <main className="flex-1">
-          <div className="mx-auto max-w-6xl px-4 py-8 sm:px-6 lg:px-8 lg:py-10">
-            {children}
-          </div>
-        </main>
-      </div>
+      <main className="mx-auto w-full max-w-7xl px-4 py-6 sm:px-6 sm:py-8 lg:px-8 lg:py-10">
+        {children}
+      </main>
     </div>
   );
 }

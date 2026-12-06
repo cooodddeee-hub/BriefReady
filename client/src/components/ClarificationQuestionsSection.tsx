@@ -12,6 +12,7 @@ import {
 } from "./Icons";
 import { PriorityBadge } from "./PriorityBadge";
 import type { AnalysisErrorState } from "./RequestInputCard";
+import { PaperLoading } from "./PaperLoading";
 
 interface ClarificationQuestionsSectionProps {
   analysis: AnalyzeResponse | null;
@@ -63,20 +64,21 @@ export function ClarificationQuestionsSection({
     <section
       aria-labelledby="clarification-questions-heading"
       className="brief-surface flex flex-col rounded-2xl p-5 sm:p-6"
+      aria-busy={isGenerating}
     >
       <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
         <div className="flex flex-wrap items-center gap-2.5">
           <div className="flex items-center gap-2">
-            <MessageSquareIcon className="h-4 w-4 text-[#27C6D9]" />
+            <MessageSquareIcon className="h-4 w-4 text-[#B8C5A2]" />
             <h3
               id="clarification-questions-heading"
-              className="text-sm font-semibold text-[#F5F7FF]"
+              className="br-editorial-heading text-lg text-[#22251F]"
             >
               Clarification Questions
             </h3>
           </div>
 
-          <span className="rounded-full border border-white/15 bg-[#111A30] px-2.5 py-0.5 text-[11px] font-medium text-[#A6B1C9]">
+          <span className="rounded-full border border-[#D5CFC1] bg-[#F3EFE6] px-2.5 py-0.5 text-[11px] font-medium text-[#53594F]">
             {questionsData
               ? `${questionsData.meta.totalQuestions} Questions`
               : analysis
@@ -90,11 +92,11 @@ export function ClarificationQuestionsSection({
             type="button"
             onClick={onGenerateQuestions}
             disabled={isGenerating}
-            className="inline-flex items-center gap-2 self-start rounded-xl bg-gradient-to-r from-[#7657F6] to-[#5648DF] px-4 py-2 text-xs font-semibold text-[#F5F7FF] shadow-md shadow-[#7657F6]/25 ring-1 ring-white/15 transition hover:from-[#8366FA] hover:to-[#6557E8] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#27C6D9] disabled:cursor-not-allowed disabled:opacity-60 cursor-pointer sm:self-auto"
+            className="br-primary-button inline-flex min-h-11 items-center gap-2 self-start rounded-xl px-4 py-2 text-sm font-semibold focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#A54827] disabled:cursor-not-allowed disabled:opacity-60 cursor-pointer sm:self-auto"
           >
             {isGenerating ? (
               <>
-                <LoaderIcon className="h-3.5 w-3.5 animate-spin" />
+                <LoaderIcon className="h-3.5 w-3.5 motion-safe:animate-spin" />
                 <span>Generating Questions...</span>
               </>
             ) : (
@@ -110,26 +112,20 @@ export function ClarificationQuestionsSection({
       </div>
 
       {isGenerating && (
-        <div
-          role="status"
-          aria-live="polite"
-          className="mt-4 flex items-center gap-3 rounded-xl border border-[#7657F6]/35 bg-[#7657F6]/15 px-4 py-3 text-xs text-[#E1DCFF]"
-        >
-          <LoaderIcon className="h-4 w-4 shrink-0 text-[#27C6D9] animate-spin" />
-          <span>
-            Generating prioritized client clarification questions from unclear
-            and missing findings...
-          </span>
-        </div>
+        <PaperLoading
+          className="mt-4"
+          title="Preparing clarification questions"
+          detail="Organizing questions around the unresolved findings in this analysis."
+        />
       )}
 
       {questionsError && (
         <div
           role="alert"
-          className="mt-4 flex flex-col gap-3 rounded-xl border border-rose-400/35 bg-rose-500/12 px-4 py-3 text-xs text-rose-100 sm:flex-row sm:items-center sm:justify-between"
+          className="mt-4 flex flex-col gap-3 rounded-xl border border-[#CB8B7C] bg-[#F3DFD7] px-4 py-3 text-xs text-[#8F3D35] sm:flex-row sm:items-center sm:justify-between"
         >
           <div className="flex items-start gap-2">
-            <AlertCircleIcon className="mt-0.5 h-4 w-4 shrink-0 text-rose-300" />
+            <AlertCircleIcon className="mt-0.5 h-4 w-4 shrink-0 text-[#8F3D35]" />
             <span>{questionsError.message}</span>
           </div>
 
@@ -138,7 +134,7 @@ export function ClarificationQuestionsSection({
               type="button"
               onClick={onGenerateQuestions}
               disabled={isGenerating}
-              className="inline-flex shrink-0 items-center gap-1.5 self-start rounded-lg border border-rose-300/40 bg-rose-500/20 px-3 py-1.5 text-xs font-semibold text-rose-100 transition hover:bg-rose-500/30 disabled:opacity-50 cursor-pointer sm:self-auto"
+              className="inline-flex shrink-0 items-center gap-1.5 self-start rounded-lg border border-[#CB8B7C] bg-[#F3DFD7] px-3 py-1.5 text-xs font-semibold text-[#8F3D35] transition hover:bg-[#E8C2B6] disabled:opacity-50 cursor-pointer sm:self-auto"
             >
               <RefreshIcon className="h-3.5 w-3.5" />
               <span>Retry</span>
@@ -149,16 +145,16 @@ export function ClarificationQuestionsSection({
 
       <div className="mt-4">
         {!analysis ? (
-          <div className="rounded-xl border border-dashed border-white/15 bg-[#0B1020]/50 p-4">
-            <p className="text-xs leading-relaxed text-[#A6B1C9]">
+          <div className="rounded-xl border border-dashed border-[#D5CFC1] bg-[#F3EFE6]/50 p-4">
+            <p className="text-xs leading-relaxed text-[#53594F]">
               Analyze a client request first to generate targeted follow-up
               questions for unclear and missing scope items.
             </p>
           </div>
         ) : !questionsData ? (
           !isGenerating && (
-            <div className="rounded-xl border border-dashed border-white/15 bg-[#0B1020]/50 p-4">
-              <p className="text-xs leading-relaxed text-[#A6B1C9]">
+            <div className="rounded-xl border border-dashed border-[#D5CFC1] bg-[#F3EFE6]/50 p-4">
+              <p className="text-xs leading-relaxed text-[#53594F]">
                 Click &ldquo;Generate Questions&rdquo; above to create a
                 prioritized list of client-ready questions resolving unclear,
                 missing, and flagged requirements.
@@ -166,8 +162,8 @@ export function ClarificationQuestionsSection({
             </div>
           )
         ) : questions.length === 0 ? (
-          <div className="rounded-xl border border-dashed border-white/15 bg-[#0B1020]/50 p-4">
-            <p className="text-xs leading-relaxed text-[#A6B1C9]">
+          <div className="rounded-xl border border-dashed border-[#D5CFC1] bg-[#F3EFE6]/50 p-4">
+            <p className="text-xs leading-relaxed text-[#53594F]">
               No clarification questions generated—all identified requirements
               were already clear.
             </p>
@@ -182,16 +178,16 @@ export function ClarificationQuestionsSection({
               return (
                 <article
                   key={item.id}
-                  className="brief-card-3d rounded-xl border border-white/12 bg-[#0E162B]/90 p-4 space-y-2.5"
+                  className="brief-card-3d rounded-xl border border-[#D5CFC1] bg-[#FFFDF8] p-5 shadow-[0_2px_8px_rgba(34,37,31,0.035)] space-y-3"
                 >
                   <div className="flex flex-wrap items-center justify-between gap-2">
                     <div className="flex flex-wrap items-center gap-1.5">
                       <PriorityBadge priority={item.priority} />
-                      <span className="inline-flex items-center rounded-full border border-[#7657F6]/35 bg-[#7657F6]/15 px-2.5 py-0.5 text-[11px] font-medium text-[#D8CFFF]">
+                      <span className="inline-flex items-center rounded-full border border-[#D66A3A]/35 bg-[#D66A3A]/15 px-2.5 py-0.5 text-[11px] font-medium text-[#A54827]">
                         {CATEGORY_LABELS[item.category]}
                       </span>
                       {item.relatedRequirementId && (
-                        <span className="inline-flex items-center rounded-full border border-white/12 bg-[#151F38] px-2.5 py-0.5 text-[11px] font-medium text-[#A6B1C9]">
+                        <span className="inline-flex items-center rounded-full border border-[#D5CFC1] bg-[#FFFCF5] px-2.5 py-0.5 text-[11px] font-medium text-[#53594F]">
                           Related:{" "}
                           {relatedTitle
                             ? `${relatedTitle} (${item.relatedRequirementId})`
@@ -201,27 +197,27 @@ export function ClarificationQuestionsSection({
                     </div>
                   </div>
 
-                  <p className="text-sm font-semibold text-[#F5F7FF]">
+                  <p className="text-base font-semibold leading-snug text-[#22251F]">
                     {item.question}
                   </p>
 
-                  <p className="text-xs leading-relaxed text-[#A6B1C9]">
-                    <span className="font-medium text-[#F5F7FF]/90">
+                  <p className="text-sm leading-relaxed text-[#4C5148]">
+                    <span className="font-medium text-[#22251F]/90">
                       Why this matters:
                     </span>{" "}
                     {item.whyItMatters}
                   </p>
 
                   {item.suggestedOptions && item.suggestedOptions.length > 0 && (
-                    <div className="rounded-lg border border-white/10 bg-[#151F38]/75 p-3">
-                      <p className="text-[11px] font-medium text-[#A6B1C9]">
+                    <div className="rounded-lg border border-[#D5CFC1] bg-[#F7F3EA] p-3.5">
+                      <p className="text-xs font-medium text-[#4C5148]">
                         Suggested options to offer client (not client answers):
                       </p>
                       <div className="mt-2 flex flex-wrap gap-1.5">
                         {item.suggestedOptions.map((option) => (
                           <span
                             key={option}
-                            className="inline-flex items-center rounded-md border border-[#27C6D9]/25 bg-[#0B1020]/70 px-2.5 py-1 text-xs text-[#E2F8FB]"
+                            className="inline-flex items-center rounded-md border border-[#B8C5A2]/25 bg-[#F3EFE6]/70 px-2.5 py-1 text-xs text-[#4C5148]"
                           >
                             {option}
                           </span>

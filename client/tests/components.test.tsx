@@ -150,7 +150,7 @@ describe("RequestInputCard", () => {
 });
 
 describe("AnalysisWorkspace", () => {
-  it("renders loading banner while analyzing", () => {
+  it("shows the active analysis status without duplicating the input loading announcement", () => {
     const html = renderToStaticMarkup(
       createElement(AnalysisWorkspace, {
         analysis: null,
@@ -176,10 +176,9 @@ describe("AnalysisWorkspace", () => {
       }),
     );
 
-    assert.match(
-      html,
-      /Analyzing client request and verifying evidence quotes\.\.\./,
-    );
+    assert.match(html, /Analyzing request\.\.\./);
+    assert.match(html, /aria-busy="true"/);
+    assert.doesNotMatch(html, /role="status"/);
   });
 
   it("renders all requirement categories, evidence verification, needsReview explanation, and incomplete coverage warning", () => {
@@ -318,7 +317,7 @@ describe("IntroSplash & FeatureCards", () => {
 });
 
 describe("AppShell Header Layering & Stale Analysis Notice", () => {
-  it("layers sticky header above normal page content (z-30) while preserving sidebar layering", () => {
+  it("layers the sticky editorial header above page content and exposes responsive navigation", () => {
     const html = renderToStaticMarkup(
       createElement(AppShell, {
         activeSection: "workspace",
@@ -330,7 +329,8 @@ describe("AppShell Header Layering & Stale Analysis Notice", () => {
     );
 
     assert.match(html, /<header[^>]*sticky top-0 z-30/);
-    assert.match(html, /<aside[^>]*lg:z-20/);
+    assert.match(html, /<nav aria-label="Main navigation"/);
+    assert.match(html, /aria-label="Open navigation menu"/);
   });
 
   it("detects stale analysis after request edits and renders Re-analyze prompt cleanly", () => {

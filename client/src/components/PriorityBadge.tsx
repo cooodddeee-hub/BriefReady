@@ -3,9 +3,9 @@ import type {
 } from "@briefready/shared";
 
 const PRIORITY_STYLES: Record<RequirementPriority, string> = {
-  high: "border-rose-400/35 bg-rose-500/15 text-rose-200",
-  medium: "border-amber-400/35 bg-amber-500/15 text-amber-200",
-  low: "border-white/15 bg-white/8 text-[#A6B1C9]",
+  high: "border-[#CB8B7C] bg-[#F3DFD7] text-[#8F3D35]",
+  medium: "border-[#D99B78] bg-[#F5E5D9] text-[#77391F]",
+  low: "border-[#D5CFC1] bg-[#F3EFE6] text-[#53594F]",
 };
 
 export function PriorityBadge({

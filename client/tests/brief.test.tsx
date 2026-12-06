@@ -184,7 +184,8 @@ describe("ProjectBriefSection", () => {
       }),
     );
     assert.match(loadingHtml, /Generating Project Brief\.\.\./);
-    assert.match(loadingHtml, /Generating grounded project brief/);
+    assert.match(loadingHtml, /Preparing the editable project brief/);
+    assert.match(loadingHtml, /Organizing the verified analysis into a document/);
 
     const errorHtml = renderToStaticMarkup(
       createElement(ProjectBriefSection, {

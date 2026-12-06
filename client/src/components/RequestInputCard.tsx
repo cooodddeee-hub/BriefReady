@@ -8,6 +8,7 @@ import {
   SparklesIcon,
   TrashIcon,
 } from "./Icons";
+import { PaperLoading } from "./PaperLoading";
 
 export const EXAMPLE_CLIENT_REQUEST =
   "I want to build a modern website for my restaurant. Keep it simple and make it ready ASAP. Add all important features like a menu page, contact info, and maybe online ordering if that's easy. We also need table booking eventually.";
@@ -54,17 +55,18 @@ export function RequestInputCard({
   return (
     <section
       aria-labelledby="request-input-heading"
-      className="brief-surface rounded-2xl p-5 sm:p-6"
+      className="brief-surface rounded-2xl p-5 sm:p-7"
+      aria-busy={isAnalyzing}
     >
       <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
         <div>
           <h2
             id="request-input-heading"
-            className="text-base font-semibold text-[#F5F7FF]"
+            className="br-editorial-heading text-xl text-[#22251F] sm:text-2xl"
           >
             Client Request Input
           </h2>
-          <p className="mt-0.5 text-sm text-[#A6B1C9]">
+          <p className="mt-0.5 text-sm text-[#53594F]">
             Paste an email, chat transcript, or discovery note to analyze
             requirements and verify supporting evidence.
           </p>
@@ -74,7 +76,7 @@ export function RequestInputCard({
           type="button"
           onClick={onInsertExample}
           disabled={isAnalyzing}
-          className="inline-flex items-center gap-2 self-start rounded-xl border border-[#27C6D9]/35 bg-[#27C6D9]/12 px-3.5 py-2 text-xs font-semibold text-[#98ECF5] transition hover:border-[#27C6D9]/60 hover:bg-[#27C6D9]/20 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#27C6D9] disabled:cursor-not-allowed disabled:opacity-50 cursor-pointer sm:self-auto"
+          className="inline-flex min-h-11 items-center gap-2 self-start rounded-xl border border-[#D5CFC1] bg-[#F3EFE6] px-3.5 py-2 text-sm font-semibold text-[#4C5148] transition-colors hover:border-[#A54827]/45 hover:bg-[#EEE8DC] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#A54827] disabled:cursor-not-allowed disabled:opacity-50 cursor-pointer sm:self-auto"
         >
           <SparklesIcon className="h-3.5 w-3.5" />
           <span>Insert Example Request</span>
@@ -88,7 +90,7 @@ export function RequestInputCard({
         <textarea
           ref={textareaRef}
           id="client-request-textarea"
-          rows={7}
+          rows={6}
           value={value}
           onChange={(e) => onChange(e.target.value)}
           disabled={isAnalyzing}
@@ -97,20 +99,28 @@ export function RequestInputCard({
           aria-describedby={
             validationError ? "request-validation-error" : "request-char-counter"
           }
-          className={`block w-full resize-y rounded-xl border bg-[#0B1020]/90 px-4 py-3.5 text-sm leading-relaxed text-[#F5F7FF] placeholder:text-[#A6B1C9]/60 transition focus:bg-[#0B1020] focus:outline-none focus:ring-2 disabled:cursor-not-allowed disabled:opacity-70 ${
+          className={`br-input block min-h-48 w-full resize-y rounded-xl px-4 py-4 text-base leading-relaxed transition focus:bg-[#FFFDF8] focus:outline-none focus:ring-2 focus:ring-[#A54827]/20 disabled:cursor-not-allowed disabled:opacity-70 ${
             hasError || isOverLimit
-              ? "border-rose-400/55 focus:border-rose-400 focus:ring-rose-500/25"
-              : "border-white/15 focus:border-[#7657F6] focus:ring-[#7657F6]/30"
+              ? "border-[#8F3D35] focus:border-[#8F3D35] focus:ring-[#8F3D35]/20"
+              : "focus:border-[#A54827]"
           }`}
         />
       </div>
+
+      {isAnalyzing && (
+        <PaperLoading
+          className="mt-4"
+          title="Analyzing the request and checking evidence"
+          detail="Waiting for the analysis response. Findings will appear when verification is complete."
+        />
+      )}
 
       <div className="mt-3.5 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
         <div className="flex items-center gap-3">
           <span
             id="request-char-counter"
-            className={`text-xs font-medium tabular-nums ${
-              isOverLimit ? "text-rose-300" : "text-[#A6B1C9]"
+            className={`text-sm font-medium tabular-nums ${
+              isOverLimit ? "text-[#8F3D35]" : "text-[#53594F]"
             }`}
           >
             {charCount.toLocaleString()} / {MAX_REQUEST_CHARACTERS.toLocaleString()}{" "}
@@ -123,9 +133,9 @@ export function RequestInputCard({
             type="button"
             onClick={onClear}
             disabled={!hasContent || isAnalyzing}
-            className="inline-flex items-center gap-1.5 rounded-xl border border-white/15 bg-[#111A30] px-3.5 py-2 text-sm font-medium text-[#A6B1C9] transition hover:border-white/25 hover:bg-white/10 hover:text-[#F5F7FF] disabled:cursor-not-allowed disabled:opacity-50 cursor-pointer"
+            className="inline-flex min-h-11 items-center gap-1.5 rounded-xl border border-[#D5CFC1] bg-[#F3EFE6] px-3.5 py-2 text-sm font-medium text-[#4C5148] transition-colors hover:border-[#A54827]/45 hover:bg-[#EEE8DC] hover:text-[#22251F] disabled:cursor-not-allowed disabled:opacity-50 cursor-pointer"
           >
-            <TrashIcon className="h-4 w-4 text-[#A6B1C9]" />
+            <TrashIcon className="h-4 w-4 text-[#53594F]" />
             <span>Clear</span>
           </button>
 
@@ -133,11 +143,11 @@ export function RequestInputCard({
             type="button"
             onClick={onAnalyze}
             disabled={isAnalyzing}
-            className="inline-flex items-center gap-2 rounded-xl bg-gradient-to-r from-[#7657F6] to-[#5648DF] px-5 py-2.5 text-sm font-semibold text-[#F5F7FF] shadow-lg shadow-[#7657F6]/25 ring-1 ring-white/15 transition hover:from-[#8366FA] hover:to-[#6557E8] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#27C6D9] disabled:cursor-not-allowed disabled:opacity-60 cursor-pointer"
+            className="br-primary-button inline-flex min-h-11 items-center gap-2 rounded-xl px-5 py-2.5 text-sm font-semibold focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#A54827] disabled:cursor-not-allowed disabled:opacity-60 cursor-pointer"
           >
             {isAnalyzing ? (
               <>
-                <LoaderIcon className="h-4 w-4 animate-spin" />
+                <LoaderIcon className="h-4 w-4 motion-safe:animate-spin" />
                 <span>Analyzing Request...</span>
               </>
             ) : (
@@ -154,9 +164,9 @@ export function RequestInputCard({
         <div
           id="request-validation-error"
           role="alert"
-          className="mt-4 flex items-start gap-2.5 rounded-xl border border-rose-400/35 bg-rose-500/12 px-4 py-3 text-sm text-rose-200"
+          className="mt-4 flex items-start gap-2.5 rounded-xl border border-[#CB8B7C] bg-[#F3DFD7] px-4 py-3 text-sm text-[#8F3D35]"
         >
-          <AlertCircleIcon className="mt-0.5 h-4 w-4 shrink-0 text-rose-300" />
+          <AlertCircleIcon className="mt-0.5 h-4 w-4 shrink-0 text-[#8F3D35]" />
           <span>{validationError}</span>
         </div>
       )}
@@ -165,10 +175,10 @@ export function RequestInputCard({
         <div
           id="request-api-error"
           role="alert"
-          className="mt-4 flex flex-col gap-3 rounded-xl border border-rose-400/35 bg-rose-500/12 px-4 py-3 text-sm text-rose-100 sm:flex-row sm:items-center sm:justify-between"
+          className="mt-4 flex flex-col gap-3 rounded-xl border border-[#CB8B7C] bg-[#F3DFD7] px-4 py-3 text-sm text-[#8F3D35] sm:flex-row sm:items-center sm:justify-between"
         >
           <div className="flex items-start gap-2.5">
-            <AlertCircleIcon className="mt-0.5 h-4 w-4 shrink-0 text-rose-300" />
+            <AlertCircleIcon className="mt-0.5 h-4 w-4 shrink-0 text-[#8F3D35]" />
             <span>{analysisError.message}</span>
           </div>
 
@@ -177,7 +187,7 @@ export function RequestInputCard({
               type="button"
               onClick={onRetry}
               disabled={isAnalyzing}
-              className="inline-flex shrink-0 items-center gap-1.5 self-start rounded-lg border border-rose-300/40 bg-rose-500/20 px-3 py-1.5 text-xs font-semibold text-rose-100 transition hover:bg-rose-500/30 disabled:opacity-50 cursor-pointer sm:self-auto"
+              className="inline-flex shrink-0 items-center gap-1.5 self-start rounded-lg border border-[#CB8B7C] bg-[#F3DFD7] px-3 py-1.5 text-xs font-semibold text-[#8F3D35] transition hover:bg-[#E8C2B6] disabled:opacity-50 cursor-pointer sm:self-auto"
             >
               <RefreshIcon className="h-3.5 w-3.5" />
               <span>Retry</span>
@@ -189,9 +199,9 @@ export function RequestInputCard({
       {!validationError && !analysisError && submissionNotice && (
         <div
           role="status"
-          className="mt-4 flex items-start gap-2.5 rounded-xl border border-emerald-400/35 bg-emerald-500/12 px-4 py-3 text-sm text-emerald-100"
+          className="mt-4 flex items-start gap-2.5 rounded-xl border border-[#A9B996] bg-[#E5EBDD] px-4 py-3 text-sm text-[#42553A]"
         >
-          <CheckCircleIcon className="mt-0.5 h-4 w-4 shrink-0 text-emerald-300" />
+          <CheckCircleIcon className="mt-0.5 h-4 w-4 shrink-0 text-[#53664A]" />
           <span>{submissionNotice}</span>
         </div>
       )}

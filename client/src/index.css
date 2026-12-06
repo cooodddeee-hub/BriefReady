@@ -1,155 +1,279 @@
 @import "tailwindcss";
 
 :root {
-  color-scheme: dark;
-  --br-bg-main: #0B1020;
-  --br-bg-secondary: #111A30;
-  --br-bg-card: #151F38;
-  --br-accent-violet: #7657F6;
-  --br-accent-cyan: #27C6D9;
-  --br-text-main: #F5F7FF;
-  --br-text-muted: #A6B1C9;
-  --br-border-subtle: rgba(166, 177, 201, 0.16);
+  color-scheme: light;
+  --br-canvas: #F3EFE6;
+  --br-paper: #FFFCF5;
+  --br-paper-raised: #FFFDF8;
+  --br-ink: #22251F;
+  --br-body: #4C5148;
+  --br-muted: #53594F;
+  --br-border: #D5CFC1;
+  --br-orange: #D66A3A;
+  --br-orange-deep: #A54827;
+  --br-sage: #B8C5A2;
+  --br-sage-ink: #53664A;
+  --br-error: #8F3D35;
+  --br-error-wash: #F3DFD7;
+  --br-warning-wash: #F5E5D9;
 }
 
 html {
-  background-color: #0B1020;
-  color: #F5F7FF;
+  background: var(--br-canvas);
+  color: var(--br-ink);
   scroll-behavior: smooth;
 }
 
-/* Architectural subtle background grid masked toward edges */
-.brief-grid-bg {
-  background-image:
-    linear-gradient(to right, rgba(166, 177, 201, 0.06) 1px, transparent 1px),
-    linear-gradient(to bottom, rgba(166, 177, 201, 0.06) 1px, transparent 1px);
-  background-size: 48px 48px;
-  mask-image: radial-gradient(ellipse 80% 60% at 50% 10%, #000 35%, transparent 100%);
-  -webkit-mask-image: radial-gradient(ellipse 80% 60% at 50% 10%, #000 35%, transparent 100%);
+body {
+  min-width: 320px;
+  min-height: 100vh;
+  background: var(--br-canvas);
+  color: var(--br-ink);
+  font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  -webkit-font-smoothing: antialiased;
+  text-rendering: optimizeLegibility;
 }
 
-/* Interactive surface depth */
+::selection {
+  background: #D66A3A;
+  color: #22251F;
+}
+
+h1,
+.br-editorial-heading {
+  font-family: Georgia, "Iowan Old Style", "Palatino Linotype", serif;
+  font-weight: 500;
+  letter-spacing: -0.035em;
+}
+
+button,
+input,
+textarea,
+select {
+  font: inherit;
+}
+
+button,
+a,
+input,
+textarea,
+select {
+  -webkit-tap-highlight-color: transparent;
+}
+
+button:focus-visible,
+a:focus-visible,
+input:focus-visible,
+textarea:focus-visible,
+select:focus-visible {
+  outline: 3px solid var(--br-orange-deep);
+  outline-offset: 3px;
+}
+
+.brief-grid-bg {
+  background-image:
+    linear-gradient(to right, rgba(34, 37, 31, 0.035) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(34, 37, 31, 0.035) 1px, transparent 1px);
+  background-size: 36px 36px;
+  mask-image: radial-gradient(ellipse 72% 56% at 50% 0%, #000 35%, transparent 100%);
+  -webkit-mask-image: radial-gradient(ellipse 72% 56% at 50% 0%, #000 35%, transparent 100%);
+}
+
 .brief-surface {
-  background: linear-gradient(
-    180deg,
-    rgba(25, 37, 67, 0.72) 0%,
-    rgba(21, 31, 56, 0.92) 100%
-  );
-  border: 1px solid rgba(166, 177, 201, 0.16);
+  border: 1px solid var(--br-border);
+  background: var(--br-paper);
   box-shadow:
-    0 20px 45px -24px rgba(4, 8, 22, 0.85),
-    inset 0 1px 0 0 rgba(245, 247, 255, 0.06);
+    0 1px 2px rgba(34, 37, 31, 0.04),
+    0 12px 28px -22px rgba(34, 37, 31, 0.34),
+    inset 0 1px 0 rgba(255, 255, 255, 0.85);
 }
 
 .brief-card-3d {
   transition:
-    transform 280ms cubic-bezier(0.22, 1, 0.36, 1),
-    border-color 220ms ease,
-    box-shadow 280ms ease;
+    transform 220ms cubic-bezier(0.2, 0.8, 0.2, 1),
+    border-color 180ms ease,
+    box-shadow 220ms ease;
 }
 
-@media (min-width: 768px) and (hover: hover) {
+@media (hover: hover) and (min-width: 768px) {
   .brief-card-3d:hover {
-    transform: perspective(1000px) translateY(-3px) rotateX(1deg);
-    border-color: rgba(118, 87, 246, 0.42);
+    transform: perspective(900px) translateY(-2px) rotateX(0.6deg);
+    border-color: rgba(165, 72, 39, 0.36);
     box-shadow:
-      0 24px 50px -22px rgba(4, 8, 22, 0.95),
-      0 0 0 1px rgba(39, 198, 217, 0.16),
-      inset 0 1px 0 0 rgba(245, 247, 255, 0.1);
+      0 2px 3px rgba(34, 37, 31, 0.04),
+      0 16px 30px -20px rgba(34, 37, 31, 0.35);
   }
 }
 
-@keyframes brief-splash-glow {
-  0%,
-  100% {
-    transform: translate3d(-4%, -2%, 0) scale(1);
-    opacity: 0.72;
-  }
-  50% {
-    transform: translate3d(4%, 3%, 0) scale(1.06);
-    opacity: 0.92;
-  }
+.br-paper-stack {
+  position: relative;
+  width: 3.25rem;
+  height: 2.8rem;
+  flex: 0 0 auto;
+  perspective: 420px;
 }
 
-@keyframes brief-prism-float {
-  0%,
-  100% {
-    transform: perspective(900px) translateY(0px) rotateX(6deg) rotateY(-8deg);
-  }
-  50% {
-    transform: perspective(900px) translateY(-8px) rotateX(11deg) rotateY(8deg);
-  }
+.br-paper-sheet {
+  position: absolute;
+  inset: 0.25rem 0.5rem;
+  border: 1px solid var(--br-border);
+  border-radius: 0.35rem;
+  background: var(--br-paper-raised);
+  box-shadow: 0 3px 5px rgba(34, 37, 31, 0.08);
 }
 
-@keyframes brief-orbit-spin {
-  0% {
-    transform: rotateX(64deg) rotateZ(0deg);
-  }
-  100% {
-    transform: rotateX(64deg) rotateZ(360deg);
-  }
+.br-paper-sheet-back {
+  transform: translate(0.25rem, -0.1rem) rotate(7deg);
+  background: #E9E4D8;
 }
 
-@keyframes brief-progress-fill {
-  0% {
-    transform: scaleX(0.06);
-  }
-  65% {
-    transform: scaleX(0.78);
-  }
-  100% {
-    transform: scaleX(1);
-  }
+.br-paper-sheet-middle {
+  transform: translate(-0.18rem, 0.08rem) rotate(-5deg);
+  background: #F7F3EA;
 }
 
-@keyframes brief-hero-float {
-  0%,
-  100% {
-    transform: translate3d(0, 0, 0) rotate(0deg);
-  }
-  50% {
-    transform: translate3d(0, -10px, 0) rotate(3deg);
-  }
+.br-paper-sheet-front {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 0.28rem;
+  padding: 0.45rem;
+  animation: br-paper-organize 1.8s ease-in-out infinite;
 }
 
-.animate-brief-splash-glow {
-  animation: brief-splash-glow 6s ease-in-out infinite;
+.br-paper-sheet-front span {
+  display: block;
+  height: 2px;
+  border-radius: 999px;
+  background: var(--br-sage-ink);
+  opacity: 0.55;
 }
 
-.animate-brief-prism {
-  animation: brief-prism-float 3.2s ease-in-out infinite;
+.br-paper-sheet-front span:nth-child(1) { width: 75%; }
+.br-paper-sheet-front span:nth-child(2) { width: 100%; }
+.br-paper-sheet-front span:nth-child(3) { width: 58%; background: var(--br-orange-deep); }
+
+.br-operation-card {
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+  border: 1px solid rgba(165, 72, 39, 0.28);
+  border-radius: 1rem;
+  background: #F8F1E6;
+  padding: 0.9rem 1rem;
+  color: var(--br-ink);
+  box-shadow: 0 8px 20px -18px rgba(34, 37, 31, 0.45);
 }
 
-.animate-brief-orbit {
-  animation: brief-orbit-spin 8s linear infinite;
+.br-operation-card p:first-child {
+  font-weight: 650;
+  line-height: 1.4;
 }
 
-.animate-brief-progress {
-  transform-origin: left center;
-  animation: brief-progress-fill 1.85s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+.br-operation-card p + p {
+  margin-top: 0.2rem;
+  color: var(--br-body);
+  font-size: 0.82rem;
+  line-height: 1.45;
 }
 
-.animate-brief-hero-float {
-  animation: brief-hero-float 7s ease-in-out infinite;
+.br-primary-button {
+  min-height: 44px;
+  border: 1px solid #84391F;
+  background: var(--br-orange-deep);
+  color: #FFFFFF;
+  box-shadow: 0 4px 0 rgba(83, 45, 29, 0.14), 0 10px 18px -14px rgba(83, 45, 29, 0.6);
+  transition: transform 160ms ease, background-color 160ms ease, box-shadow 160ms ease;
+}
+
+.br-primary-button:hover:not(:disabled) {
+  background: #873B21;
+  box-shadow: 0 5px 0 rgba(83, 45, 29, 0.14), 0 14px 20px -14px rgba(83, 45, 29, 0.55);
+  transform: translateY(-1px);
+}
+
+.br-primary-button:active:not(:disabled) {
+  transform: translateY(1px);
+  box-shadow: 0 2px 0 rgba(83, 45, 29, 0.12);
+}
+
+.br-input {
+  border: 1px solid #CFC8B9;
+  background: #FFFDF8;
+  color: var(--br-ink);
+  box-shadow: inset 0 1px 2px rgba(34, 37, 31, 0.035);
+}
+
+.br-input::placeholder {
+  color: #73776D;
+  opacity: 1;
+}
+
+.br-paper-editor {
+  position: relative;
+  border: 1px solid var(--br-border);
+  border-radius: 1rem;
+  background: var(--br-paper-raised);
+  box-shadow:
+    0 2px 2px rgba(34, 37, 31, 0.035),
+    0 9px 0 -5px #E8E2D6,
+    0 10px 0 -4px #D5CFC1,
+    0 22px 36px -28px rgba(34, 37, 31, 0.4);
+}
+
+.br-hero-paper-art {
+  position: relative;
+  width: 11rem;
+  height: 12rem;
+  perspective: 700px;
+}
+
+.br-hero-sheet {
+  position: absolute;
+  display: block;
+  width: 8.5rem;
+  height: 10.5rem;
+  border: 1px solid var(--br-border);
+  border-radius: 0.8rem;
+  background: var(--br-paper);
+  box-shadow: 0 14px 24px -15px rgba(34, 37, 31, 0.45);
+}
+
+.br-hero-sheet:nth-child(1) { top: 1.2rem; left: 1.6rem; transform: rotate(11deg); background: #E7E1D5; }
+.br-hero-sheet:nth-child(2) { top: 0.7rem; left: 1rem; transform: rotate(4deg); background: #F7F3EA; }
+.br-hero-sheet-front { top: 0.3rem; left: 0.3rem; padding: 1.1rem; transform: rotate(-5deg); }
+.br-hero-sheet-front i { display: block; height: 3px; margin-top: 0.85rem; border-radius: 999px; background: #A9B996; }
+.br-hero-sheet-front i:nth-of-type(2) { width: 78%; background: #D99B78; }
+.br-hero-sheet-front i:nth-of-type(3) { width: 62%; }
+
+.br-splash-sheet {
+  position: absolute;
+  width: 4.5rem;
+  height: 5.5rem;
+  border: 1px solid var(--br-border);
+  border-radius: 0.7rem;
+  background: var(--br-paper);
+  box-shadow: 0 14px 24px -14px rgba(34, 37, 31, 0.4);
+}
+
+.br-splash-sheet-back { transform: translate(0.45rem, -0.3rem) rotate(9deg); background: #E7E1D5; }
+.br-splash-sheet-front { display: flex; align-items: center; justify-content: center; transform: rotate(-5deg); }
+
+@keyframes br-paper-organize {
+  0%, 100% { transform: translateY(1px) rotate(-1deg); }
+  50% { transform: translateY(-2px) rotate(1deg); }
 }
 
 @media (prefers-reduced-motion: reduce) {
-  html {
-    scroll-behavior: auto;
+  html { scroll-behavior: auto; }
+  *,
+  *::before,
+  *::after {
+    scroll-behavior: auto !important;
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
   }
-
   .brief-card-3d,
-  .brief-card-3d:hover {
-    transition: none;
-    transform: none;
-  }
-
-  .animate-brief-splash-glow,
-  .animate-brief-prism,
-  .animate-brief-orbit,
-  .animate-brief-progress,
-  .animate-brief-hero-float {
-    animation: none !important;
-    transform: none !important;
-  }
+  .brief-card-3d:hover { transform: none !important; }
 }

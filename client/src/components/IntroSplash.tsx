@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
-import { SparklesIcon } from "./Icons";
+import { FileTextIcon } from "./Icons";
 
 export const INTRO_STORAGE_KEY = "briefready_intro_seen_v1";
 const INTRO_VISIBLE_MS = 1850;
@@ -120,94 +120,62 @@ export function IntroSplash({ forceVisible = false }: IntroSplashProps) {
       role="dialog"
       aria-modal="true"
       aria-label="BriefReady welcome screen"
-      className={`fixed inset-0 z-50 flex items-center justify-center overflow-hidden bg-[#0B1020] px-6 py-10 transition-opacity duration-300 ${
+      className={`fixed inset-0 z-50 flex items-center justify-center overflow-hidden bg-[#F3EFE6] px-6 py-10 transition-opacity duration-300 ${
         exiting ? "pointer-events-none opacity-0" : "opacity-100"
       }`}
     >
-      {/* Layered ambient gradient backdrop */}
+      {/* Quiet paper backdrop */}
       <div
         aria-hidden="true"
         className="pointer-events-none absolute inset-0 overflow-hidden"
       >
-        <div className="brief-grid-bg absolute inset-0 opacity-70" />
-        <div
-          className="animate-brief-splash-glow absolute -top-32 left-1/2 h-[34rem] w-[34rem] -translate-x-1/2 rounded-full blur-[120px]"
-          style={{
-            background:
-              "radial-gradient(circle, rgba(118, 87, 246, 0.34) 0%, rgba(39, 198, 217, 0.16) 52%, transparent 74%)",
-          }}
-        />
-        <div
-          className="absolute -bottom-40 right-1/4 h-[28rem] w-[28rem] rounded-full blur-[110px]"
-          style={{
-            background:
-              "radial-gradient(circle, rgba(39, 198, 217, 0.22) 0%, rgba(118, 87, 246, 0.12) 55%, transparent 75%)",
-          }}
-        />
+        <div className="absolute -right-28 -top-28 h-96 w-96 rounded-full bg-[#E8E2D6]" />
+        <div className="absolute -bottom-32 -left-28 h-96 w-96 rounded-full bg-[#EAE5DA]" />
       </div>
 
       {/* Main center stage */}
       <div className="relative z-10 flex w-full max-w-xl flex-col items-center text-center">
         {/* Hackathon welcome & team badges */}
         <div className="flex flex-wrap items-center justify-center gap-2.5">
-          <span className="inline-flex items-center gap-2 rounded-full border border-[#7657F6]/40 bg-[#151F38]/85 px-3.5 py-1 text-xs font-semibold tracking-wide text-[#F5F7FF] shadow-lg shadow-[#7657F6]/10 backdrop-blur-md">
-            <span className="h-1.5 w-1.5 rounded-full bg-[#27C6D9]" />
+          <span className="inline-flex items-center gap-2 rounded-full border border-[#D66A3A]/40 bg-[#FFFCF5]/85 px-3.5 py-1 text-xs font-semibold tracking-wide text-[#22251F] shadow-lg shadow-[#D66A3A]/10 backdrop-blur-md">
+            <span className="h-1.5 w-1.5 rounded-full bg-[#B8C5A2]" />
             Welcome to CodeAstra India 2026
           </span>
-          <span className="inline-flex items-center gap-1.5 rounded-full border border-white/12 bg-[#111A30]/85 px-3 py-1 text-xs font-medium text-[#A6B1C9] backdrop-blur-md">
-            Built by <span className="font-semibold text-[#F5F7FF]">Team S8UL</span>
+          <span className="inline-flex items-center gap-1.5 rounded-full border border-[#D5CFC1] bg-[#F3EFE6]/85 px-3 py-1 text-xs font-medium text-[#53594F] backdrop-blur-md">
+            Built by <span className="font-semibold text-[#22251F]">Team S8UL</span>
           </span>
         </div>
 
-        {/* 3D Floating AI Geometric Prism Visual */}
+        {/* Layered document mark */}
         <div
           aria-hidden="true"
-          className="relative mt-8 flex h-28 w-28 items-center justify-center"
+          className="br-splash-paper relative mt-8 flex h-28 w-28 items-center justify-center"
         >
-          <div
-            className="animate-brief-orbit absolute inset-1 rounded-full border border-[#27C6D9]/35"
-            style={{ transformStyle: "preserve-3d" }}
-          />
-          <div
-            className="animate-brief-prism relative flex h-20 w-20 items-center justify-center rounded-2xl border border-white/20 bg-gradient-to-br from-[#7657F6] via-[#5146D8] to-[#27C6D9] shadow-2xl shadow-[#7657F6]/40"
-            style={{ transformStyle: "preserve-3d" }}
-          >
-            <div className="absolute inset-[1px] rounded-[15px] bg-gradient-to-br from-[#151F38]/40 via-transparent to-[#0B1020]/50" />
-            <SparklesIcon className="relative h-9 w-9 text-[#F5F7FF] drop-shadow" />
-          </div>
+          <span className="br-splash-sheet br-splash-sheet-back" />
+          <span className="br-splash-sheet br-splash-sheet-front flex items-center justify-center text-[#A54827]"><FileTextIcon className="h-9 w-9" /></span>
         </div>
 
         {/* BriefReady Wordmark & Tagline */}
         <div className="mt-6 space-y-2.5">
-          <div className="inline-flex items-center gap-2 text-xs font-semibold uppercase tracking-[0.22em] text-[#27C6D9]">
+          <div className="inline-flex items-center gap-2 text-xs font-semibold uppercase tracking-[0.22em] text-[#53664A]">
             Project Brief Studio
           </div>
-          <h2 className="bg-gradient-to-r from-[#F5F7FF] via-[#E1DCFF] to-[#98ECF5] bg-clip-text text-4xl font-bold tracking-tight text-transparent sm:text-5xl">
+          <h2 className="br-editorial-heading text-4xl text-[#22251F] sm:text-5xl">
             BriefReady
           </h2>
-          <p className="mx-auto max-w-md text-sm leading-relaxed text-[#A6B1C9] sm:text-base">
+          <p className="mx-auto max-w-md text-sm leading-relaxed text-[#53594F] sm:text-base">
             Turn Unclear Requests Into Clear Project Plans.
           </p>
         </div>
 
-        {/* Smooth Progress Indicator */}
-        <div className="mt-8 w-full max-w-xs space-y-2.5">
-          <div className="h-1.5 w-full overflow-hidden rounded-full bg-white/10 p-[1px]">
-            <div className="animate-brief-progress h-full w-full rounded-full bg-gradient-to-r from-[#7657F6] via-[#5E8BF4] to-[#27C6D9]" />
-          </div>
-          <div
-            role="status"
-            className="flex items-center justify-between text-[11px] font-medium text-[#A6B1C9]"
-          >
-            <span>Preparing workspace</span>
+        <div className="mt-8">
             <button
               type="button"
               onClick={dismissIntro}
-              className="cursor-pointer rounded px-1.5 py-0.5 text-[#A6B1C9] transition hover:text-[#F5F7FF] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#27C6D9]"
+              className="min-h-11 cursor-pointer rounded-lg border border-[#D5CFC1] bg-[#FFFCF5] px-4 py-2 text-sm font-medium text-[#4C5148] transition hover:border-[#A54827]/45 hover:text-[#22251F] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#A54827]"
             >
               Skip intro
             </button>
-          </div>
         </div>
       </div>
     </div>

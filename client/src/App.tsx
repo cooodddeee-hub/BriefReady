@@ -55,10 +55,10 @@ export function StaleAnalysisNotice({
       role="status"
       aria-live="polite"
       data-testid="stale-analysis-notice"
-      className="flex flex-col gap-3 rounded-2xl border border-amber-400/40 bg-amber-500/12 px-5 py-3.5 text-xs text-amber-100 sm:flex-row sm:items-center sm:justify-between"
+      className="flex flex-col gap-3 rounded-2xl border border-[#D99B78] bg-[#F5E5D9] px-5 py-3.5 text-xs text-[#77391F] sm:flex-row sm:items-center sm:justify-between"
     >
       <div className="flex items-start gap-2.5">
-        <AlertCircleIcon className="mt-0.5 h-4 w-4 shrink-0 text-amber-300" />
+        <AlertCircleIcon className="mt-0.5 h-4 w-4 shrink-0 text-[#77391F]" />
         <p className="leading-relaxed">
           The client request text has changed. The displayed analysis,
           clarification questions, and project brief still match the previously
@@ -68,7 +68,7 @@ export function StaleAnalysisNotice({
       <button
         type="button"
         onClick={onReanalyze}
-        className="inline-flex shrink-0 items-center gap-1.5 self-start rounded-lg border border-amber-300/45 bg-amber-500/20 px-3 py-1.5 text-xs font-semibold text-amber-100 transition hover:bg-amber-500/30 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#27C6D9] cursor-pointer sm:self-auto"
+        className="inline-flex shrink-0 items-center gap-1.5 self-start rounded-lg border border-[#D99B78] bg-[#F5E5D9] px-3 py-1.5 text-xs font-semibold text-[#77391F] transition hover:bg-[#EDD1C0] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#B8C5A2] cursor-pointer sm:self-auto"
       >
         <RefreshIcon className="h-3.5 w-3.5" />
         <span>Re-analyze Request</span>
@@ -243,7 +243,7 @@ export function App() {
 
       requestAnimationFrame(() => {
         analysisContainerRef.current?.scrollIntoView({
-          behavior: "smooth",
+          behavior: prefersReducedMotion() ? "auto" : "smooth",
           block: "start",
         });
       });
@@ -418,82 +418,59 @@ export function App() {
         }}
       >
         <div className="space-y-10">
-          {/* Premium SaaS Hero + Workflow Strip + Input Card */}
+          {/* Editorial introduction + the primary request action */}
           <section id="workspace" className="scroll-mt-24 space-y-6">
-            <div className="relative overflow-hidden rounded-3xl border border-white/12 bg-gradient-to-br from-[#151F38]/95 via-[#111A30]/95 to-[#0E1529] p-6 shadow-2xl shadow-black/40 sm:p-8">
-              {/* Decorative floating 3D geometric orb accent (desktop, non-blocking) */}
-              <div
-                aria-hidden="true"
-                className="pointer-events-none absolute -top-12 right-6 hidden h-48 w-48 items-center justify-center md:flex"
-              >
-                <div className="animate-brief-hero-float relative flex h-36 w-36 items-center justify-center rounded-3xl border border-[#7657F6]/30 bg-gradient-to-br from-[#7657F6]/15 to-[#27C6D9]/10 rotate-12 backdrop-blur-xs">
-                  <div className="h-20 w-20 rounded-2xl border border-[#27C6D9]/35 bg-[#0B1020]/50 -rotate-12" />
-                </div>
+            <div className="relative overflow-hidden rounded-[1.75rem] border border-[#D5CFC1] bg-[#FFFCF5] p-6 shadow-[0_2px_3px_rgba(34,37,31,0.04),0_20px_38px_-30px_rgba(34,37,31,0.55)] sm:p-9 lg:p-11">
+              <div aria-hidden="true" className="br-hero-paper-art pointer-events-none absolute right-12 top-12 hidden h-52 w-48 lg:block">
+                <span className="br-hero-sheet br-hero-sheet-back" />
+                <span className="br-hero-sheet br-hero-sheet-middle" />
+                <span className="br-hero-sheet br-hero-sheet-front">
+                  <i /><i /><i /><i />
+                </span>
               </div>
 
               <div className="relative z-10 max-w-3xl">
                 <div className="flex flex-wrap items-center gap-2">
-                  <span className="inline-flex items-center gap-1.5 rounded-full border border-[#7657F6]/40 bg-[#7657F6]/15 px-3 py-1 text-xs font-semibold text-[#E1DCFF]">
-                    <SparklesIcon className="h-3.5 w-3.5 text-[#27C6D9]" />
-                    Evidence-Backed AI Workspace
+                  <span className="inline-flex items-center gap-2 rounded-full border border-[#D66A3A]/35 bg-[#F5E5D9] px-3 py-1.5 text-xs font-semibold text-[#77391F]">
+                    <SparklesIcon className="h-3.5 w-3.5 text-[#A54827]" />
+                    Evidence-backed project planning
                   </span>
-                  <span className="inline-flex items-center rounded-full border border-white/12 bg-white/5 px-3 py-1 text-xs font-medium text-[#A6B1C9]">
-                    CodeAstra India 2026 • Team S8UL
-                  </span>
+                  <span className="text-xs font-medium text-[#53594F]">CodeAstra India 2026 · Team S8UL</span>
                 </div>
 
-                <h1 className="mt-4 text-3xl font-bold tracking-tight text-[#F5F7FF] sm:text-4xl lg:text-[2.5rem] lg:leading-[1.15]">
-                  Turn Client Requests Into{" "}
-                  <span className="bg-gradient-to-r from-[#A694FF] via-[#7657F6] to-[#27C6D9] bg-clip-text text-transparent">
-                    Clear Project Plans.
-                  </span>
+                <h1 className="br-editorial-heading mt-6 max-w-3xl text-4xl leading-[1.05] text-[#22251F] sm:text-5xl lg:text-6xl">
+                  Turn a vague request into a <span className="text-[#A54827]">clear first brief.</span>
                 </h1>
 
-                <p className="mt-3.5 max-w-2xl text-sm leading-relaxed text-[#A6B1C9] sm:text-base">
-                  BriefReady analyzes unstructured client emails and notes to
-                  separate confirmed commitments from ambiguous wishes and missing
-                  requirements—verifying every claim against exact source quotes
-                  before you draft clarification questions and export a final brief.
+                <p className="mt-5 max-w-2xl text-base leading-relaxed text-[#4C5148] sm:text-lg">
+                  Separate what is confirmed from what still needs a conversation. Keep every finding connected to the client&apos;s words, then shape the result into an editable project brief.
                 </p>
 
-                <div className="mt-6 flex flex-wrap items-center gap-3">
+                <div className="mt-7 flex flex-wrap items-center gap-3">
                   <button
                     type="button"
                     onClick={handleStartBuilding}
-                    className="inline-flex items-center gap-2 rounded-xl bg-gradient-to-r from-[#7657F6] to-[#27C6D9] px-5 py-2.5 text-sm font-semibold text-[#F5F7FF] shadow-lg shadow-[#7657F6]/30 transition hover:brightness-110 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#27C6D9] cursor-pointer"
+                    className="br-primary-button inline-flex items-center justify-center gap-2 rounded-xl px-5 py-3 text-sm font-semibold focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#A54827]"
                   >
-                    <span>Start Building Your Brief</span>
+                    <span>Start with a request</span>
                     <ArrowRightIcon className="h-4 w-4" />
                   </button>
 
                   <a
                     href="#features"
                     onClick={() => setActiveSection("features")}
-                    className="inline-flex items-center rounded-xl border border-white/15 bg-white/5 px-4 py-2.5 text-sm font-medium text-[#F5F7FF] transition hover:border-white/25 hover:bg-white/10"
+                    className="inline-flex min-h-11 items-center justify-center rounded-xl border border-[#D5CFC1] bg-[#F3EFE6] px-4 text-sm font-medium text-[#22251F] transition-colors hover:border-[#A54827]/45 hover:bg-[#EEE8DC] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#A54827]"
                   >
-                    Explore Workflow
+                    See how it works
                   </a>
                 </div>
 
-                {/* Concise 5-step workflow strip */}
-                <ol
-                  aria-label="BriefReady workflow steps"
-                  className="mt-7 flex flex-wrap items-center gap-2 border-t border-white/10 pt-5"
-                >
+                <ol aria-label="BriefReady workflow steps" className="mt-8 flex flex-wrap items-center gap-2 border-t border-[#D5CFC1] pt-5">
                   {WORKFLOW_STEPS.map((step, index) => (
-                    <li
-                      key={step}
-                      className="inline-flex items-center gap-2 rounded-lg border border-white/10 bg-[#0B1020]/70 px-2.5 py-1.5 text-xs font-medium text-[#F5F7FF]"
-                    >
-                      <span className="flex h-4 w-4 items-center justify-center rounded-full bg-[#7657F6]/25 text-[10px] font-semibold text-[#B9A7FF]">
-                        {index + 1}
-                      </span>
+                    <li key={step} className="inline-flex min-h-9 items-center gap-2 rounded-full border border-[#D5CFC1] bg-[#F7F3EA] px-3 text-xs font-medium text-[#4C5148]">
+                      <span className="flex h-5 w-5 items-center justify-center rounded-full bg-[#B8C5A2]/50 text-[10px] font-semibold text-[#3D4D37]">{index + 1}</span>
                       <span>{step}</span>
-                      {index < WORKFLOW_STEPS.length - 1 && (
-                        <span aria-hidden="true" className="text-[#A6B1C9]/50">
-                          →
-                        </span>
-                      )}
+                      {index < WORKFLOW_STEPS.length - 1 && <span aria-hidden="true" className="text-[#A54827]">·</span>}
                     </li>
                   ))}
                 </ol>
@@ -518,9 +495,6 @@ export function App() {
               textareaRef={requestTextareaRef}
             />
           </section>
-
-          {/* Product Explanation Cards */}
-          <FeatureCards />
 
           {/* Live Analysis Results Workspace */}
           <div ref={analysisContainerRef} className="space-y-4">
@@ -566,6 +540,9 @@ export function App() {
               onRestoreGeneratedBrief={handleRestoreGeneratedBrief}
             />
           </div>
+
+          {/* Product explanation follows the live workflow. */}
+          <FeatureCards />
         </div>
       </AppShell>
     </>
