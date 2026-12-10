@@ -79,6 +79,20 @@ export function formatBriefAsText(brief: ProjectBrief): string {
     "",
     "11. ACCEPTANCE CRITERIA",
     ...formatSectionItems(brief.acceptanceCriteria),
+    ...((brief.userProvidedAnswers ?? []).length > 0
+      ? [
+          "",
+          "12. USER-PROVIDED ANSWERS & RESOLVED DECISIONS",
+          ...(brief.userProvidedAnswers ?? []).flatMap((item) => [
+            `- Question: ${item.questionText}`,
+            `  User-provided answer: ${item.answer}`,
+            `  Answer: ${item.answerStatus}; Resolution: ${item.resolutionStatus}; Disposition: ${item.disposition}`,
+            `  Interpretation: ${item.interpretation}`,
+            ...(item.followUpQuestion ? [`  Follow-up still needed: ${item.followUpQuestion}`] : []),
+            "  Source: User-provided answer; not original client request evidence.",
+          ]),
+        ]
+      : []),
   ];
 
   return lines.join("\n");

@@ -164,6 +164,7 @@ function makeSampleBrief(overrides: Partial<ProjectBrief> = {}): ProjectBrief {
         evidence: "student quizzes, and progress tracking",
       },
     ],
+    userProvidedAnswers: [],
     generatedDate: "2026-12-05T17:30:00.000Z",
     ...overrides,
   };
@@ -201,6 +202,19 @@ describe("DOCX filename & text sanitization", () => {
 });
 
 describe("generateBriefDocx", () => {
+  it("labels submitted answers separately from original request evidence", async () => {
+    const brief = makeSampleBrief({ userProvidedAnswers: [{
+      questionId: "q-budget", questionText: "What budget should we use?", relatedRequirementId: "miss-1",
+      answer: "Keep it under ₹50,000.", answerStatus: "answered", resolutionStatus: "resolved", disposition: "include",
+      interpretation: "Budget ceiling supplied by the user.", followUpQuestion: null, source: "user_answer", updatedAt: "2026-12-10T00:00:00.000Z",
+    }] });
+    const entries = readZipEntries(await generateBriefDocx(brief));
+    const xml = entries.get("word/document.xml") ?? "";
+    assert.match(xml, /User-Provided Answers &amp; Resolved Decisions/);
+    assert.match(xml, /Keep it under/);
+    assert.match(xml, /Source: User-provided answer; not original client request evidence/);
+  });
+
   it("creates a valid OOXML ZIP archive containing all sections, current edits, status badges, and evidence", async () => {
     const editedBrief = makeSampleBrief({
       projectTitle: "Edited Bootcamp LMS Brief",

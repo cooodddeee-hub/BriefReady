@@ -40,6 +40,8 @@ export function createBriefRouter(
       const result = await aiService.generateProjectBrief(
         parsed.data.request,
         parsed.data.analysis,
+        parsed.data.resolutions,
+        parsed.data.questions,
       );
       res.status(200).json(result);
     } catch (error) {

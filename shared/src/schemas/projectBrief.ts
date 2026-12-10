@@ -1,5 +1,9 @@
 import { z } from "zod";
 import { AnalyzeRequestSchema, AnalyzeResponseSchema } from "./analyze.js";
+import {
+  ClarificationQuestionSchema,
+  QuestionResolutionRecordSchema,
+} from "./questions.js";
 
 export const BriefItemStatusSchema = z.enum([
   "confirmed",
@@ -83,6 +87,7 @@ export const ProjectBriefSchema = z.object({
   technicalRequirements: z.array(BriefSectionItemSchema).max(30),
   unresolvedDecisions: z.array(BriefUnresolvedDecisionSchema).max(50),
   acceptanceCriteria: z.array(BriefSectionItemSchema).max(30),
+  userProvidedAnswers: z.array(QuestionResolutionRecordSchema).max(12).optional(),
   generatedDate: z.iso.datetime(),
 });
 export type ProjectBrief = z.infer<typeof ProjectBriefSchema>;
@@ -93,6 +98,30 @@ export type ProjectBrief = z.infer<typeof ProjectBriefSchema>;
 export const BriefGenerateRequestSchema = z.object({
   request: AnalyzeRequestSchema.shape.request,
   analysis: AnalyzeResponseSchema,
+  resolutions: z.array(QuestionResolutionRecordSchema).max(12).optional(),
+  questions: z.array(ClarificationQuestionSchema).max(12).optional(),
+}).superRefine((input, context) => {
+  const resolutions = input.resolutions ?? [];
+  const questions = input.questions;
+  if (resolutions.length > 0 && !questions) {
+    context.addIssue({ code: "custom", message: "Question context is required when submitting answer resolutions.", path: ["questions"] });
+    return;
+  }
+  if (!questions) return;
+  const questionsById = new Map(questions.map((question) => [question.id, question]));
+  if (questionsById.size !== questions.length) {
+    context.addIssue({ code: "custom", message: "Question IDs must be unique.", path: ["questions"] });
+  }
+  const seenResolutionIds = new Set<string>();
+  for (const [index, resolution] of resolutions.entries()) {
+    const question = questionsById.get(resolution.questionId);
+    if (seenResolutionIds.has(resolution.questionId) || !question ||
+      question.question !== resolution.questionText ||
+      question.relatedRequirementId !== resolution.relatedRequirementId) {
+      context.addIssue({ code: "custom", message: "Each resolution must match exactly one supplied question.", path: ["resolutions", index] });
+    }
+    seenResolutionIds.add(resolution.questionId);
+  }
 });
 export type BriefGenerateRequest = z.infer<typeof BriefGenerateRequestSchema>;
 

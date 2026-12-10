@@ -2,7 +2,11 @@ import type {
   AiTestResponse,
   AnalyzeResponse,
   BriefGenerateResponse,
+  ClarificationQuestion,
   QuestionsResponse,
+  QuestionResolutionRecord,
+  QuestionResolutionRequest,
+  QuestionResolutionResponse,
 } from "@briefready/shared";
 
 export interface CloudflareChatMessage {
@@ -75,8 +79,13 @@ export interface AiService {
     request: string,
     analysis: AnalyzeResponse,
   ): Promise<QuestionsResponse>;
+  resolveQuestionAnswer(
+    input: QuestionResolutionRequest,
+  ): Promise<QuestionResolutionResponse>;
   generateProjectBrief(
     request: string,
     analysis: AnalyzeResponse,
+    resolutions?: QuestionResolutionRecord[],
+    questions?: ClarificationQuestion[],
   ): Promise<BriefGenerateResponse>;
 }

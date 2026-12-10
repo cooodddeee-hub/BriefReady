@@ -9,11 +9,14 @@ import {
   BriefPdfExportRequestSchema,
   ClarificationCategorySchema,
   QuestionsRequestSchema,
+  QuestionResolutionAiResultSchema,
+  QuestionResolutionRequestSchema,
   RequirementItemSchema,
   RequirementPrioritySchema,
   type AiTestResponse,
   type BriefItemStatus,
   type ClarificationCategory,
+  type QuestionResolutionAiResult,
 } from "@briefready/shared";
 import { AiServiceError } from "./ai.types.js";
 
@@ -25,6 +28,7 @@ export {
   BriefGenerateRequestSchema,
   BriefPdfExportRequestSchema,
   QuestionsRequestSchema,
+  QuestionResolutionRequestSchema,
 };
 
 /**
@@ -280,6 +284,67 @@ export const AiRawQuestionsOutputSchema = z.object({
 });
 
 export type AiRawQuestionsOutput = z.infer<typeof AiRawQuestionsOutputSchema>;
+
+const RawQuestionResolutionOutputSchema = z
+  .object({
+    questionId: z.string().trim().min(1),
+    relatedRequirementId: z.string().trim().min(1),
+    answer: z.string(),
+    resolutionStatus: QuestionResolutionAiResultSchema.shape.resolutionStatus,
+    disposition: QuestionResolutionAiResultSchema.shape.disposition,
+    interpretation: z.string().trim().min(1),
+    followUpQuestion: z.string().trim(),
+  }).strict()
+  .transform((result) => ({
+    ...result,
+    relatedRequirementId:
+      result.relatedRequirementId.toLowerCase() === "none"
+        ? null
+        : result.relatedRequirementId,
+    followUpQuestion:
+      result.followUpQuestion.toLowerCase() === "none"
+        ? null
+        : result.followUpQuestion,
+  }));
+
+export type AiRawQuestionResolutionOutput = QuestionResolutionAiResult;
+
+export function buildQuestionResolutionJsonSchema(
+  questionId: string,
+  relatedRequirementId: string | null,
+): Record<string, unknown> {
+  return {
+    type: "object",
+    properties: {
+      questionId: { type: "string", enum: [questionId] },
+      relatedRequirementId: {
+        type: "string",
+        enum: [relatedRequirementId ?? "none"],
+      },
+      answer: { type: "string" },
+      resolutionStatus: {
+        type: "string",
+        enum: ["partially_resolved", "resolved", "unresolved"],
+      },
+      disposition: {
+        type: "string",
+        enum: ["include", "defer", "exclude", "undecided"],
+      },
+      interpretation: { type: "string" },
+      followUpQuestion: { type: "string" },
+    },
+    required: [
+      "questionId",
+      "relatedRequirementId",
+      "answer",
+      "resolutionStatus",
+      "disposition",
+      "interpretation",
+      "followUpQuestion",
+    ],
+    additionalProperties: false,
+  };
+}
 
 const BRIEF_SECTION_ITEM_JSON_SCHEMA: Record<string, unknown> = {
   type: "object",
@@ -709,6 +774,32 @@ export function parseRawQuestionsOutput(
       statusCode: 502,
       message:
         "AI model output failed clarification questions schema validation.",
+    });
+  }
+
+  return validated.data;
+}
+
+export function parseRawQuestionResolutionOutput(
+  envelopePayload: unknown,
+): AiRawQuestionResolutionOutput {
+  const parsedOutput = extractCloudflareModelOutput(envelopePayload);
+  const validatedRaw = RawQuestionResolutionOutputSchema.safeParse(parsedOutput);
+  const validated = validatedRaw.success
+    ? QuestionResolutionAiResultSchema.safeParse(validatedRaw.data)
+    : validatedRaw;
+
+  if (!validated.success) {
+    const issuePaths = validated.error.issues
+      .map((issue) => issue.path.join(".") || "root")
+      .join(",");
+    console.error(
+      `[ai] stage=schema_validation target=question_resolution issues=${issuePaths}`,
+    );
+    throw new AiServiceError({
+      code: "AI_INVALID_RESPONSE",
+      statusCode: 502,
+      message: "AI model output failed question answer resolution validation.",
     });
   }
 

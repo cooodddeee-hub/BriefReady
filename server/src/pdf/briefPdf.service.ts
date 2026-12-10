@@ -464,6 +464,22 @@ export async function generateBriefPdf(
       "No acceptance criteria specified.",
     );
 
+    if ((brief.userProvidedAnswers ?? []).length > 0) {
+      drawSectionHeading("12", "User-Provided Answers & Resolved Decisions");
+      for (const item of brief.userProvidedAnswers ?? []) {
+        drawParagraph(`Question: ${item.questionText}`);
+        drawParagraph(`User-provided answer: ${item.answer}`);
+        drawParagraph(`Answer status: ${item.answerStatus}`);
+        drawParagraph(`Resolution status: ${item.resolutionStatus}`);
+        drawParagraph(`Scope disposition: ${item.disposition}`);
+        drawParagraph(`Interpretation: ${item.interpretation}`);
+        if (item.followUpQuestion) {
+          drawParagraph(`Follow-up still needed: ${item.followUpQuestion}`);
+        }
+        drawParagraph("Source: User-provided answer; not original client request evidence.");
+      }
+    }
+
     // --- Page Numbers & Footer on Every Buffered Page ---
     const pageRange = doc.bufferedPageRange();
     finalPageCount = pageRange.count;

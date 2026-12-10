@@ -325,6 +325,9 @@ describe("Security, rate limiting & reliability audit", () => {
       generateQuestions: async () => {
         throw new Error("Sensitive internal token xyz");
       },
+      resolveQuestionAnswer: async () => {
+        throw new Error("Sensitive internal token xyz");
+      },
       generateProjectBrief: async () => {
         throw new Error("Sensitive internal token xyz");
       },

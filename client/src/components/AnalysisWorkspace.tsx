@@ -4,6 +4,8 @@ import type {
   MissingRequirement,
   ProjectBrief,
   QuestionsResponse,
+  ClarificationQuestion,
+  QuestionResolutionRecord,
   UnclearRequirement,
   UnverifiedRequirement,
 } from "@briefready/shared";
@@ -28,6 +30,13 @@ interface AnalysisWorkspaceProps {
   isGeneratingQuestions: boolean;
   questionsError: AnalysisErrorState | null;
   onGenerateQuestions: () => void;
+  resolutions?: Record<string, QuestionResolutionRecord>;
+  answerDrafts?: Record<string, string>;
+  resolvingQuestionIds?: string[];
+  answerErrors?: Record<string, string>;
+  answersDisabled?: boolean;
+  onAnswerDraftChange?: (questionId: string, value: string) => void;
+  onSubmitAnswer?: (question: ClarificationQuestion) => void;
   generatedBrief: ProjectBrief | null;
   editedBrief: ProjectBrief | null;
   hasUserEditedBrief: boolean;
@@ -40,6 +49,7 @@ interface AnalysisWorkspaceProps {
   onCancelRegenerateBrief: () => void;
   onUpdateBrief: (nextBrief: ProjectBrief) => void;
   onRestoreGeneratedBrief: () => void;
+  resolutionsAreStale?: boolean;
 }
 
 function QuotedRequirementCard({
@@ -164,6 +174,13 @@ export function AnalysisWorkspace({
   isGeneratingQuestions,
   questionsError,
   onGenerateQuestions,
+  resolutions = {},
+  answerDrafts = {},
+  resolvingQuestionIds = [],
+  answerErrors = {},
+  answersDisabled = false,
+  onAnswerDraftChange = () => undefined,
+  onSubmitAnswer = () => undefined,
   generatedBrief,
   editedBrief,
   hasUserEditedBrief,
@@ -176,6 +193,7 @@ export function AnalysisWorkspace({
   onCancelRegenerateBrief,
   onUpdateBrief,
   onRestoreGeneratedBrief,
+  resolutionsAreStale = false,
 }: AnalysisWorkspaceProps) {
   const statusPillText = isAnalyzing
     ? "Analyzing request..."
@@ -618,6 +636,13 @@ export function AnalysisWorkspace({
         isGenerating={isGeneratingQuestions}
         questionsError={questionsError}
         onGenerateQuestions={onGenerateQuestions}
+        resolutions={resolutions}
+        answerDrafts={answerDrafts}
+        resolvingQuestionIds={resolvingQuestionIds}
+        answerErrors={answerErrors}
+        answersDisabled={answersDisabled}
+        onAnswerDraftChange={onAnswerDraftChange}
+        onSubmitAnswer={onSubmitAnswer}
       />
 
       {/* Editable Project Brief */}
@@ -636,6 +661,7 @@ export function AnalysisWorkspace({
         onCancelRegenerate={onCancelRegenerateBrief}
         onUpdateBrief={onUpdateBrief}
         onRestoreGenerated={onRestoreGeneratedBrief}
+        resolutionsAreStale={resolutionsAreStale}
       />
     </section>
   );

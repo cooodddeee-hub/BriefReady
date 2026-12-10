@@ -3,13 +3,18 @@ import type {
   AiTestResponse,
   AnalyzeResponse,
   BriefGenerateResponse,
+  ClarificationQuestion,
   QuestionsResponse,
+  QuestionResolutionRecord,
+  QuestionResolutionRequest,
+  QuestionResolutionResponse,
 } from "@briefready/shared";
 import { env } from "../config/env.js";
 import {
   buildAiSmokeTestMessages,
   buildClarificationQuestionsMessages,
   buildProjectBriefMessages,
+  buildQuestionAnswerResolutionMessages,
   buildRequirementAnalysisMessages,
 } from "./ai.prompts.js";
 import {
@@ -17,10 +22,12 @@ import {
   AI_BRIEF_JSON_SCHEMA,
   AI_TEST_RESPONSE_JSON_SCHEMA,
   buildQuestionsJsonSchema,
+  buildQuestionResolutionJsonSchema,
   parseAiTestResponse,
   parseRawAnalysisOutput,
   parseRawBriefOutput,
   parseRawQuestionsOutput,
+  parseRawQuestionResolutionOutput,
 } from "./ai.schema.js";
 import {
   AiServiceError,
@@ -34,6 +41,7 @@ import { normalizeAndVerifyProjectBrief } from "./brief.guard.js";
 import { checkRequirementCoverage } from "./coverage.checker.js";
 import { verifyAnalysisRequirements } from "./evidence.verifier.js";
 import { normalizeAndValidateQuestions } from "./questions.guard.js";
+import { getQuestionResolutionRequestIssue, guardQuestionResolution } from "./question-resolution.guard.js";
 
 const CLOUDFLARE_API_BASE = "https://api.cloudflare.com/client/v4";
 const DEFAULT_RETRY_DELAY_MS = 250;
@@ -45,6 +53,7 @@ export type AiOperationName =
   | "smoke_test"
   | "analyze_request"
   | "generate_questions"
+  | "resolve_question_answer"
   | "generate_brief";
 
 const PLACEHOLDER_CREDENTIALS = new Set([
@@ -312,11 +321,13 @@ export class CloudflareAiService implements AiService {
   async generateProjectBrief(
     originalRequest: string,
     analysis: AnalyzeResponse,
+    resolutions: QuestionResolutionRecord[] = [],
+    questions: ClarificationQuestion[] = [],
   ): Promise<BriefGenerateResponse> {
     const model = this.config.model.trim();
     const rawBrief = await this.runJsonPrompt({
       operation: "generate_brief",
-      messages: buildProjectBriefMessages(originalRequest, analysis),
+      messages: buildProjectBriefMessages(originalRequest, analysis, resolutions, questions),
       responseFormat: {
         type: "json_schema",
         json_schema: AI_BRIEF_JSON_SCHEMA,
@@ -334,6 +345,8 @@ export class CloudflareAiService implements AiService {
       originalRequest,
       analysis,
       model,
+      resolutions,
+      questions,
     );
 
     console.info(
@@ -341,6 +354,39 @@ export class CloudflareAiService implements AiService {
     );
 
     return verified;
+  }
+
+  async resolveQuestionAnswer(
+    input: QuestionResolutionRequest,
+  ): Promise<QuestionResolutionResponse> {
+    const issue = getQuestionResolutionRequestIssue(input);
+    if (issue) {
+      throw new AiServiceError({
+        code: "AI_INVALID_RESPONSE",
+        statusCode: 400,
+        message: issue,
+        retryable: false,
+      });
+    }
+    const model = this.config.model.trim();
+    const interpreted = await this.runJsonPrompt({
+      operation: "resolve_question_answer",
+      messages: buildQuestionAnswerResolutionMessages(input),
+      responseFormat: {
+        type: "json_schema",
+        json_schema: buildQuestionResolutionJsonSchema(
+          input.question.id,
+          input.question.relatedRequirementId,
+        ),
+      },
+      maxTokens: Math.min(this.config.maxTokens ?? DEFAULT_MAX_TOKENS, 700),
+      timeoutMs: this.resolveOperationTimeoutMs(),
+      parseEnvelope: parseRawQuestionResolutionOutput,
+    });
+    return {
+      resolution: guardQuestionResolution(interpreted, input),
+      meta: { model, generatedAt: new Date().toISOString() },
+    };
   }
 
   private async runJsonPrompt<T>(options: {

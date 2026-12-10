@@ -261,6 +261,7 @@ function makeSampleBrief(overrides: Partial<ProjectBrief> = {}): ProjectBrief {
         evidence: "student quizzes, and progress tracking",
       },
     ],
+    userProvidedAnswers: [],
     generatedDate: "2026-12-05T17:30:00.000Z",
     ...overrides,
   };
@@ -310,6 +311,19 @@ describe("PDF filename & text sanitization", () => {
 });
 
 describe("generateBriefPdf", () => {
+  it("labels user answers and their provenance in PDF exports", async () => {
+    const brief = makeSampleBrief({ userProvidedAnswers: [{
+      questionId: "q-budget", questionText: "What budget should we use?", relatedRequirementId: "miss-1",
+      answer: "Keep it under ₹50,000.", answerStatus: "answered", resolutionStatus: "resolved", disposition: "include",
+      interpretation: "Budget ceiling supplied by the user.", followUpQuestion: null, source: "user_answer", updatedAt: "2026-12-10T00:00:00.000Z",
+    }] });
+    const { buffer } = await generateBriefPdf(brief);
+    const text = extractPdfStrings(buffer);
+    assert.match(text, /User-Provided Answers/);
+    assert.match(text, /User-provided answer/);
+    assert.match(text, /not original client request evidence/);
+  });
+
   it("generates a valid multi-section PDF containing current edited values, status labels, evidence, and page numbers", async () => {
     const editedBrief = makeSampleBrief({
       projectTitle: "Edited Bootcamp LMS Brief",

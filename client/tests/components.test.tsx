@@ -245,6 +245,42 @@ describe("AnalysisWorkspace", () => {
 });
 
 describe("ClarificationQuestionsSection", () => {
+  it("shows unanswered count, editable answer controls, and keeps answer provenance distinct", () => {
+    const question = SAMPLE_QUESTIONS.questions[0]!;
+    const answer = {
+      questionId: question.id,
+      questionText: question.question,
+      relatedRequirementId: question.relatedRequirementId,
+      answer: "We can launch in six weeks.",
+      answerStatus: "answered" as const,
+      resolutionStatus: "partially_resolved" as const,
+      disposition: "undecided" as const,
+      interpretation: "A relative timeline was supplied, but no date.",
+      followUpQuestion: "What calendar date should launch target?",
+      source: "user_answer" as const,
+      updatedAt: "2026-12-10T00:00:00.000Z",
+    };
+    const html = renderToStaticMarkup(createElement(ClarificationQuestionsSection, {
+      analysis: SAMPLE_ANALYSIS,
+      questionsData: SAMPLE_QUESTIONS,
+      isGenerating: false,
+      questionsError: null,
+      onGenerateQuestions: () => {},
+      resolutions: { [question.id]: answer },
+      answerDrafts: { [question.id]: answer.answer },
+      resolvingQuestionIds: [],
+      answerErrors: {},
+      onAnswerDraftChange: () => {},
+      onSubmitAnswer: () => {},
+    }));
+    assert.match(html, /1 unanswered/);
+    assert.match(html, /Edit answer/);
+    assert.match(html, /Update answer/);
+    assert.match(html, /User-provided answer/);
+    assert.match(html, /not original client request evidence/);
+    assert.match(html, /not saved across refreshes/);
+  });
+
   it("renders Generate Questions button after analysis, loading state, and error retry state", () => {
     const readyHtml = renderToStaticMarkup(
       createElement(ClarificationQuestionsSection, {

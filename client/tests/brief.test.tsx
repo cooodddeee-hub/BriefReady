@@ -397,6 +397,41 @@ describe("ProjectBriefSection", () => {
 });
 
 describe("formatBriefAsText", () => {
+  it("marks the generated brief stale without discarding manual edits", () => {
+    const edited = { ...SAMPLE_BRIEF, projectTitle: "My manual title" };
+    const html = renderToStaticMarkup(createElement(ProjectBriefSection, {
+      analysis: SAMPLE_ANALYSIS,
+      hasGeneratedQuestions: true,
+      generatedBrief: SAMPLE_BRIEF,
+      editedBrief: edited,
+      hasUserEditedBrief: true,
+      briefModel: "test-model",
+      isGenerating: false,
+      briefError: null,
+      pendingRegenerateConfirm: true,
+      resolutionsAreStale: true,
+      onGenerateBrief: () => {},
+      onConfirmRegenerate: () => {},
+      onCancelRegenerate: () => {},
+      onUpdateBrief: () => {},
+      onRestoreGenerated: () => {},
+    }));
+    assert.match(html, /Clarification answers have changed/);
+    assert.match(html, /My manual title/);
+    assert.match(html, /Confirm Regenerate/);
+  });
+
+  it("labels accepted answers as user-provided and keeps them separate from evidence", () => {
+    const text = formatBriefAsText({ ...SAMPLE_BRIEF, userProvidedAnswers: [{
+      questionId: "q-budget", questionText: "What budget should we use?", relatedRequirementId: null,
+      answer: "Keep it under ₹50,000.", answerStatus: "answered", resolutionStatus: "resolved", disposition: "include",
+      interpretation: "Budget ceiling supplied by the user.", followUpQuestion: null, source: "user_answer", updatedAt: "2026-12-10T00:00:00.000Z",
+    }] });
+    assert.match(text, /USER-PROVIDED ANSWERS & RESOLVED DECISIONS/);
+    assert.match(text, /User-provided answer: Keep it under/);
+    assert.match(text, /not original client request evidence/);
+  });
+
   it("formats edited brief fields, status labels, and evidence quotes cleanly for copying", () => {
     const edited: ProjectBrief = {
       ...SAMPLE_BRIEF,

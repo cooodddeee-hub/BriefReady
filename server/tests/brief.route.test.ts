@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import type { AddressInfo } from "node:net";
 import { afterEach, describe, it } from "node:test";
-import type { AnalyzeResponse, BriefGenerateResponse } from "@briefready/shared";
+import type { AnalyzeResponse, BriefGenerateResponse, ClarificationQuestion, QuestionResolutionRecord } from "@briefready/shared";
 import {
   normalizeAndVerifyProjectBrief,
   normalizeMilestoneTargetTiming,
@@ -196,6 +196,121 @@ function makeRawBriefPayload(overrides: Record<string, unknown> = {}) {
 }
 
 describe("Project Brief grounding guard (normalizeAndVerifyProjectBrief)", () => {
+  const questionContext = (records: QuestionResolutionRecord[]): ClarificationQuestion[] => records.map((record) => ({
+    id: record.questionId,
+    question: record.questionText,
+    relatedRequirementId: record.relatedRequirementId,
+    category: "scope",
+    priority: "medium",
+    whyItMatters: "This affects project scope.",
+    suggestedOptions: null,
+  }));
+
+  it("keeps multiple answers for one requirement separate from original evidence and leaves the source analysis unchanged", () => {
+    const sourceAnalysis = structuredClone(SAMPLE_ANALYSIS);
+    const records: QuestionResolutionRecord[] = ["q-ordering", "q-payment"].map((questionId, index) => ({
+      questionId,
+      questionText: index === 0 ? "Include ordering?" : "Which payment provider?",
+      relatedRequirementId: "uncl-2",
+      answer: index === 0 ? "Include it." : "Use Stripe.",
+      answerStatus: "answered",
+      resolutionStatus: "resolved",
+      disposition: "include",
+      interpretation: index === 0 ? "Ordering is included." : "Stripe is selected.",
+      followUpQuestion: null,
+      source: "user_answer",
+      updatedAt: "2026-12-10T00:00:00.000Z",
+    }));
+    const result = normalizeAndVerifyProjectBrief(
+      makeRawBriefPayload() as Parameters<typeof normalizeAndVerifyProjectBrief>[0],
+      RESTAURANT_REQUEST,
+      sourceAnalysis,
+      "@cf/meta/llama-3.3-70b-instruct-fp8-fast",
+      records,
+      questionContext(records),
+    );
+    assert.deepEqual(result.brief.userProvidedAnswers, records);
+    assert.equal(result.brief.unresolvedDecisions.some((item) => item.relatedRequirementId === "uncl-2"), false);
+    assert.equal(result.brief.confirmedRequirements.some((item) => item.evidence === "Use Stripe."), false);
+    assert.deepEqual(sourceAnalysis, SAMPLE_ANALYSIS);
+  });
+
+  it("keeps a requirement unresolved when related answers are not all resolved", () => {
+    const records: QuestionResolutionRecord[] = [
+      { questionId: "q-include", questionText: "Include?", relatedRequirementId: "uncl-2", answer: "Include.", answerStatus: "answered", resolutionStatus: "resolved", disposition: "include", interpretation: "Include it.", followUpQuestion: null, source: "user_answer", updatedAt: "2026-12-10T00:00:00.000Z" },
+      { questionId: "q-timing", questionText: "When?", relatedRequirementId: "uncl-2", answer: "Maybe later.", answerStatus: "answered", resolutionStatus: "partially_resolved", disposition: "defer", interpretation: "Timing is still unclear.", followUpQuestion: "Which phase?", source: "user_answer", updatedAt: "2026-12-10T00:00:00.000Z" },
+    ];
+    const result = normalizeAndVerifyProjectBrief(
+      makeRawBriefPayload() as Parameters<typeof normalizeAndVerifyProjectBrief>[0],
+      RESTAURANT_REQUEST,
+      SAMPLE_ANALYSIS,
+      "@cf/meta/llama-3.3-70b-instruct-fp8-fast",
+      records,
+      questionContext(records),
+    );
+    assert.ok(result.brief.unresolvedDecisions.some((item) => item.relatedRequirementId === "uncl-2" && item.status === "to_be_confirmed"));
+  });
+
+  it("keeps a requirement unresolved when associated answers have conflicting dispositions", () => {
+    const records: QuestionResolutionRecord[] = [
+      { questionId: "q-include", questionText: "Include ordering?", relatedRequirementId: "uncl-2", answer: "Include it.", answerStatus: "answered", resolutionStatus: "resolved", disposition: "include", interpretation: "Include it.", followUpQuestion: null, source: "user_answer", updatedAt: "2026-12-10T00:00:00.000Z" },
+      { questionId: "q-defer", questionText: "Which phase?", relatedRequirementId: "uncl-2", answer: "Defer it.", answerStatus: "answered", resolutionStatus: "resolved", disposition: "defer", interpretation: "Defer it.", followUpQuestion: null, source: "user_answer", updatedAt: "2026-12-10T00:00:00.000Z" },
+    ];
+    const result = normalizeAndVerifyProjectBrief(
+      makeRawBriefPayload() as Parameters<typeof normalizeAndVerifyProjectBrief>[0],
+      RESTAURANT_REQUEST,
+      SAMPLE_ANALYSIS,
+      "@cf/meta/llama-3.3-70b-instruct-fp8-fast",
+      records,
+      questionContext(records),
+    );
+    assert.ok(result.brief.unresolvedDecisions.some((item) => item.relatedRequirementId === "uncl-2"));
+  });
+
+  it("keeps a requirement unresolved when one of multiple associated questions has no answer record", () => {
+    const answered: QuestionResolutionRecord = {
+      questionId: "q-scope", questionText: "Should ordering be included?", relatedRequirementId: "uncl-2",
+      answer: "Include it.", answerStatus: "answered", resolutionStatus: "resolved", disposition: "include",
+      interpretation: "Include ordering.", followUpQuestion: null, source: "user_answer", updatedAt: "2026-12-10T00:00:00.000Z",
+    };
+    const questions = [
+      ...questionContext([answered]),
+      { id: "q-payment", question: "Which payment provider?", relatedRequirementId: "uncl-2", category: "technical" as const, priority: "high" as const, whyItMatters: "Payment integration depends on this.", suggestedOptions: null },
+    ];
+    const result = normalizeAndVerifyProjectBrief(
+      makeRawBriefPayload() as Parameters<typeof normalizeAndVerifyProjectBrief>[0],
+      RESTAURANT_REQUEST,
+      SAMPLE_ANALYSIS,
+      "@cf/meta/llama-3.3-70b-instruct-fp8-fast",
+      [answered],
+      questions,
+    );
+    assert.ok(result.brief.unresolvedDecisions.some((item) => item.relatedRequirementId === "uncl-2"));
+    assert.throws(() => normalizeAndVerifyProjectBrief(
+      makeRawBriefPayload() as Parameters<typeof normalizeAndVerifyProjectBrief>[0],
+      RESTAURANT_REQUEST,
+      SAMPLE_ANALYSIS,
+      "@cf/meta/llama-3.3-70b-instruct-fp8-fast",
+      [answered],
+    ), /question context is required/i);
+  });
+
+  it("rejects answer records that do not match supplied question identity or requirement reference", () => {
+    const record: QuestionResolutionRecord = {
+      questionId: "q-scope", questionText: "Should ordering be included?", relatedRequirementId: "uncl-2",
+      answer: "Include it.", answerStatus: "answered", resolutionStatus: "resolved", disposition: "include",
+      interpretation: "Include ordering.", followUpQuestion: null, source: "user_answer", updatedAt: "2026-12-10T00:00:00.000Z",
+    };
+    assert.throws(() => normalizeAndVerifyProjectBrief(
+      makeRawBriefPayload() as Parameters<typeof normalizeAndVerifyProjectBrief>[0],
+      RESTAURANT_REQUEST,
+      SAMPLE_ANALYSIS,
+      "@cf/meta/llama-3.3-70b-instruct-fp8-fast",
+      [record],
+      [{ ...questionContext([record])[0]!, relatedRequirementId: "uncl-1" }],
+    ), /answer must match/i);
+  });
+
   it("downgrades unclear/missing items mistakenly marked confirmed and enforces To Be Confirmed on fabricated budget", () => {
     const result = normalizeAndVerifyProjectBrief(
       {

@@ -786,6 +786,21 @@ export async function generateBriefDocx(brief: ProjectBrief): Promise<Buffer> {
       "Acceptance Criterion & Traceability",
       "No acceptance criteria specified.",
     ),
+    ...((brief.userProvidedAnswers ?? []).length > 0
+      ? [
+          makeSectionHeading("12", "User-Provided Answers & Resolved Decisions"),
+          ...(brief.userProvidedAnswers ?? []).flatMap((item) => [
+            ...makeTextParagraphs(`Question: ${item.questionText}`, { bold: true }),
+            ...makeTextParagraphs(`User-provided answer: ${item.answer}`),
+            ...makeTextParagraphs(`Answer status: ${item.answerStatus}; Resolution status: ${item.resolutionStatus}; Scope disposition: ${item.disposition}`),
+            ...makeTextParagraphs(`Interpretation: ${item.interpretation}`),
+            ...(item.followUpQuestion
+              ? makeTextParagraphs(`Follow-up still needed: ${item.followUpQuestion}`)
+              : []),
+            ...makeTextParagraphs("Source: User-provided answer; not original client request evidence.", { italics: true }),
+          ]),
+        ]
+      : []),
   ];
 
   const doc = new Document({

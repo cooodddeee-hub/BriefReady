@@ -2,6 +2,8 @@ import type {
   AnalyzeResponse,
   ClarificationCategory,
   QuestionsResponse,
+  ClarificationQuestion,
+  QuestionResolutionRecord,
 } from "@briefready/shared";
 import {
   AlertCircleIcon,
@@ -20,6 +22,13 @@ interface ClarificationQuestionsSectionProps {
   isGenerating: boolean;
   questionsError: AnalysisErrorState | null;
   onGenerateQuestions: () => void;
+  resolutions?: Record<string, QuestionResolutionRecord>;
+  answerDrafts?: Record<string, string>;
+  resolvingQuestionIds?: string[];
+  answerErrors?: Record<string, string>;
+  answersDisabled?: boolean;
+  onAnswerDraftChange?: (questionId: string, value: string) => void;
+  onSubmitAnswer?: (question: ClarificationQuestion) => void;
 }
 
 const CATEGORY_LABELS: Record<ClarificationCategory, string> = {
@@ -56,9 +65,20 @@ export function ClarificationQuestionsSection({
   isGenerating,
   questionsError,
   onGenerateQuestions,
+  resolutions = {},
+  answerDrafts = {},
+  resolvingQuestionIds = [],
+  answerErrors = {},
+  answersDisabled = false,
+  onAnswerDraftChange = () => undefined,
+  onSubmitAnswer = () => undefined,
 }: ClarificationQuestionsSectionProps) {
   const requirementTitles = buildRequirementTitleMap(analysis);
   const questions = questionsData?.questions ?? [];
+  const unansweredCount = questions.filter((question) => {
+    const saved = resolutions[question.id];
+    return !saved || saved.questionText !== question.question || saved.relatedRequirementId !== question.relatedRequirementId;
+  }).length;
 
   return (
     <section
@@ -85,6 +105,11 @@ export function ClarificationQuestionsSection({
                 ? "Ready to Generate"
                 : "Awaiting Analysis"}
           </span>
+          {questionsData && questions.length > 0 && (
+            <span role="status" className="rounded-full border border-[#D99B78] bg-[#F5E5D9] px-2.5 py-0.5 text-[11px] font-medium text-[#77391F]">
+              {unansweredCount} unanswered
+            </span>
+          )}
         </div>
 
         {analysis && (
@@ -144,6 +169,9 @@ export function ClarificationQuestionsSection({
       )}
 
       <div className="mt-4">
+        {questions.length > 0 && (
+          <p className="mb-3 text-[11px] text-[#53594F]">Answers are held in this browser session and are not saved across refreshes.</p>
+        )}
         {!analysis ? (
           <div className="rounded-xl border border-dashed border-[#D5CFC1] bg-[#F3EFE6]/50 p-4">
             <p className="text-xs leading-relaxed text-[#53594F]">
@@ -225,6 +253,55 @@ export function ClarificationQuestionsSection({
                       </div>
                     </div>
                   )}
+
+                  {(() => {
+                    const saved = resolutions[item.id];
+                    const savedMatches = saved?.questionText === item.question && saved.relatedRequirementId === item.relatedRequirementId;
+                    const isResolving = resolvingQuestionIds.includes(item.id);
+                    const draft = answerDrafts[item.id] ?? (savedMatches ? saved.answer : "");
+                    return (
+                      <div className="space-y-3 border-t border-[#D5CFC1] pt-4">
+                        {savedMatches && (
+                          <div className="rounded-lg border border-[#B8C5A2] bg-[#EDF0E8] p-3 text-sm text-[#35402F]">
+                            <p className="font-semibold">User-provided answer</p>
+                            <p className="mt-1 whitespace-pre-wrap">{saved.answer}</p>
+                            <div className="mt-2 flex flex-wrap gap-2 text-xs">
+                              <span>Answer: {saved.answerStatus}</span>
+                              <span>Resolution: {saved.resolutionStatus.replaceAll("_", " ")}</span>
+                              <span>Disposition: {saved.disposition}</span>
+                            </div>
+                            <p className="mt-2 text-xs">Interpretation: {saved.interpretation}</p>
+                            {saved.followUpQuestion && <p className="mt-1 text-xs">Still needed: {saved.followUpQuestion}</p>}
+                            <p className="mt-2 text-[11px] font-medium">Source: user-provided answer. This is not original client request evidence.</p>
+                          </div>
+                        )}
+                        <label htmlFor={`answer-${item.id}`} className="block text-xs font-semibold text-[#22251F]">
+                          {savedMatches ? "Edit answer" : "Client answer"}
+                        </label>
+                        <textarea
+                          id={`answer-${item.id}`}
+                          maxLength={4000}
+                          value={draft}
+                          onChange={(event) => onAnswerDraftChange(item.id, event.target.value)}
+                          disabled={answersDisabled || isResolving}
+                          placeholder="Enter the answer received for this question…"
+                          className="min-h-24 w-full rounded-xl border border-[#D5CFC1] bg-[#FFFCF5] p-3 text-sm text-[#22251F] focus:border-[#D66A3A] focus:outline-2 focus:outline-offset-1 focus:outline-[#A54827] disabled:opacity-60"
+                        />
+                        <div className="flex flex-wrap items-center justify-between gap-2">
+                          <span className="text-[11px] text-[#53594F]">{draft.length}/4000 characters · {savedMatches ? "Previously answered" : "Unanswered"}</span>
+                          <button
+                            type="button"
+                            onClick={() => onSubmitAnswer(item)}
+                            disabled={answersDisabled || isResolving || draft.trim().length === 0 || draft.length > 4000}
+                            className="br-primary-button min-h-10 rounded-lg px-4 py-2 text-xs font-semibold disabled:cursor-not-allowed disabled:opacity-50"
+                          >
+                            {isResolving ? "Interpreting answer…" : savedMatches ? "Update answer" : "Submit answer"}
+                          </button>
+                        </div>
+                        {answerErrors[item.id] && <p role="alert" className="text-xs text-[#8F3D35]">{answerErrors[item.id]}</p>}
+                      </div>
+                    );
+                  })()}
                 </article>
               );
             })}

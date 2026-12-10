@@ -4,8 +4,12 @@ import {
   type AnalyzeResponse,
   type ProjectBrief,
   type QuestionsResponse,
+  type ClarificationQuestion,
+  type QuestionResolutionRecord,
 } from "@briefready/shared";
 import { AnalysisWorkspace } from "./components/AnalysisWorkspace";
+import { areQuestionResolutionsStale, reconcileQuestionResolutions, replaceQuestionResolution } from "./lib/resolutionState";
+import { selectBriefAfterRegeneration } from "./lib/briefRegeneration";
 import {
   AppShell,
   type ApiHealthState,
@@ -82,6 +86,7 @@ import {
   fetchApiHealth,
   generateClarificationQuestions,
   generateEditableProjectBrief,
+  resolveClarificationAnswer,
 } from "./lib/api";
 
 export function App() {
@@ -102,6 +107,10 @@ export function App() {
   const [isGeneratingQuestions, setIsGeneratingQuestions] = useState(false);
   const [questionsError, setQuestionsError] =
     useState<AnalysisErrorState | null>(null);
+  const [resolutions, setResolutions] = useState<Record<string, QuestionResolutionRecord>>({});
+  const [answerDrafts, setAnswerDrafts] = useState<Record<string, string>>({});
+  const [resolvingQuestionIds, setResolvingQuestionIds] = useState<string[]>([]);
+  const [answerErrors, setAnswerErrors] = useState<Record<string, string>>({});
 
   const [generatedBrief, setGeneratedBrief] = useState<ProjectBrief | null>(
     null,
@@ -113,6 +122,8 @@ export function App() {
   const [briefError, setBriefError] = useState<AnalysisErrorState | null>(null);
   const [pendingRegenerateBriefConfirm, setPendingRegenerateBriefConfirm] =
     useState(false);
+  const editedBriefRef = useRef<ProjectBrief | null>(null);
+  const briefEditRevisionRef = useRef(0);
 
   const [apiHealth, setApiHealth] = useState<ApiHealthState>("idle");
   const requestTextareaRef = useRef<HTMLTextAreaElement | null>(null);
@@ -120,6 +131,14 @@ export function App() {
   const analyzeEpochRef = useRef(0);
   const questionsEpochRef = useRef(0);
   const briefEpochRef = useRef(0);
+  const resolutionContextEpochRef = useRef(0);
+  const answerSubmissionEpochsRef = useRef(new Map<string, number>());
+  const inFlightAnswerIdsRef = useRef(new Set<string>());
+
+  function setCurrentEditedBrief(brief: ProjectBrief | null) {
+    editedBriefRef.current = brief;
+    setEditedBrief(brief);
+  }
 
   const checkApiHealth = useCallback(async () => {
     setApiHealth("checking");
@@ -138,6 +157,14 @@ export function App() {
   }, [checkApiHealth]);
 
   function handleRequestChange(nextValue: string) {
+    if (nextValue !== requestText) {
+      resolutionContextEpochRef.current += 1;
+      inFlightAnswerIdsRef.current.clear();
+      setResolutions({});
+      setAnswerDrafts({});
+      setResolvingQuestionIds([]);
+      setAnswerErrors({});
+    }
     setRequestText(nextValue);
     if (validationError) {
       setValidationError(null);
@@ -151,13 +178,15 @@ export function App() {
   }
 
   function handleInsertExample() {
-    setRequestText(EXAMPLE_CLIENT_REQUEST);
+    handleRequestChange(EXAMPLE_CLIENT_REQUEST);
     setValidationError(null);
     setAnalysisError(null);
     setSubmissionNotice(null);
   }
 
   function handleClear() {
+    resolutionContextEpochRef.current += 1;
+    inFlightAnswerIdsRef.current.clear();
     analyzeEpochRef.current += 1;
     questionsEpochRef.current += 1;
     briefEpochRef.current += 1;
@@ -169,10 +198,14 @@ export function App() {
     setSubmissionNotice(null);
     setIsAnalyzing(false);
     setQuestionsData(null);
+    setResolutions({});
+    setAnswerDrafts({});
+    setResolvingQuestionIds([]);
+    setAnswerErrors({});
     setQuestionsError(null);
     setIsGeneratingQuestions(false);
     setGeneratedBrief(null);
-    setEditedBrief(null);
+    setCurrentEditedBrief(null);
     setHasUserEditedBrief(false);
     setBriefModel(null);
     setBriefError(null);
@@ -211,15 +244,21 @@ export function App() {
     analyzeEpochRef.current += 1;
     questionsEpochRef.current += 1;
     briefEpochRef.current += 1;
+    resolutionContextEpochRef.current += 1;
+    inFlightAnswerIdsRef.current.clear();
     const requestEpoch = analyzeEpochRef.current;
 
     setValidationError(null);
     setAnalysisError(null);
     setSubmissionNotice(null);
     setQuestionsData(null);
+    setResolutions({});
+    setAnswerDrafts({});
+    setResolvingQuestionIds([]);
+    setAnswerErrors({});
     setQuestionsError(null);
     setGeneratedBrief(null);
-    setEditedBrief(null);
+    setCurrentEditedBrief(null);
     setHasUserEditedBrief(false);
     setBriefModel(null);
     setBriefError(null);
@@ -291,6 +330,12 @@ export function App() {
       if (questionsEpochRef.current !== requestEpoch) {
         return;
       }
+      resolutionContextEpochRef.current += 1;
+      inFlightAnswerIdsRef.current.clear();
+      setResolutions((previous) => reconcileQuestionResolutions(result.questions, previous));
+      setAnswerDrafts({});
+      setResolvingQuestionIds([]);
+      setAnswerErrors({});
       setQuestionsData(result);
       setApiHealth("online");
     } catch (error) {
@@ -319,6 +364,49 @@ export function App() {
     }
   }
 
+  function handleAnswerDraftChange(questionId: string, value: string) {
+    setAnswerDrafts((previous) => ({ ...previous, [questionId]: value }));
+    setAnswerErrors((previous) => {
+      const next = { ...previous };
+      delete next[questionId];
+      return next;
+    });
+  }
+
+  async function handleSubmitAnswer(question: ClarificationQuestion) {
+    if (!analysis || !analyzedRequest || isAnalyzing || isAnalysisStale(requestText, analyzedRequest, analysis, isAnalyzing) || inFlightAnswerIdsRef.current.has(question.id)) return;
+    const answer = answerDrafts[question.id] ?? resolutions[question.id]?.answer ?? "";
+    if (!answer.trim() || answer.length > 4000) {
+      setAnswerErrors((previous) => ({ ...previous, [question.id]: "Enter an answer between 1 and 4,000 characters." }));
+      return;
+    }
+    const contextEpoch = resolutionContextEpochRef.current;
+    inFlightAnswerIdsRef.current.add(question.id);
+    const submissionEpoch = (answerSubmissionEpochsRef.current.get(question.id) ?? 0) + 1;
+    answerSubmissionEpochsRef.current.set(question.id, submissionEpoch);
+    setResolvingQuestionIds((previous) => [...previous, question.id]);
+    setAnswerErrors((previous) => ({ ...previous, [question.id]: "" }));
+    try {
+      const result = await resolveClarificationAnswer({ request: analyzedRequest, analysis, questions: questionsData?.questions ?? [], question, answer });
+      const latestQuestion = questionsData?.questions.find((item) => item.id === question.id);
+      if (contextEpoch !== resolutionContextEpochRef.current || submissionEpoch !== answerSubmissionEpochsRef.current.get(question.id) || latestQuestion?.question !== question.question || latestQuestion.relatedRequirementId !== question.relatedRequirementId) return;
+      setResolutions((previous) => replaceQuestionResolution(previous, result.resolution));
+      setAnswerDrafts((previous) => ({ ...previous, [question.id]: result.resolution.answer }));
+      setApiHealth("online");
+    } catch (error) {
+      if (contextEpoch !== resolutionContextEpochRef.current || submissionEpoch !== answerSubmissionEpochsRef.current.get(question.id)) return;
+      setAnswerErrors((previous) => ({
+        ...previous,
+        [question.id]: error instanceof ApiClientError ? error.message : "Could not interpret this answer. Your draft and previous answer are still available; retry when ready.",
+      }));
+    } finally {
+      if (contextEpoch === resolutionContextEpochRef.current && submissionEpoch === answerSubmissionEpochsRef.current.get(question.id)) {
+        inFlightAnswerIdsRef.current.delete(question.id);
+        setResolvingQuestionIds((previous) => previous.filter((id) => id !== question.id));
+      }
+    }
+  }
+
   async function runGenerateBrief() {
     if (isGeneratingBrief || !analysis || !analyzedRequest) {
       return;
@@ -326,6 +414,7 @@ export function App() {
 
     briefEpochRef.current += 1;
     const requestEpoch = briefEpochRef.current;
+    const editRevisionAtStart = briefEditRevisionRef.current;
 
     setPendingRegenerateBriefConfirm(false);
     setBriefError(null);
@@ -335,13 +424,22 @@ export function App() {
       const result = await generateEditableProjectBrief(
         analyzedRequest,
         analysis,
+        fetch,
+        Object.values(resolutions),
+        questionsData?.questions ?? [],
       );
       if (briefEpochRef.current !== requestEpoch) {
         return;
       }
       setGeneratedBrief(result.brief);
-      setEditedBrief(structuredClone(result.brief));
-      setHasUserEditedBrief(false);
+      const editorState = selectBriefAfterRegeneration(
+        result.brief,
+        editedBriefRef.current,
+        editRevisionAtStart,
+        briefEditRevisionRef.current,
+      );
+      setCurrentEditedBrief(editorState.editedBrief);
+      setHasUserEditedBrief(editorState.hasUserEditedBrief);
       setBriefModel(result.meta.model);
       setApiHealth("online");
     } catch (error) {
@@ -379,7 +477,8 @@ export function App() {
   }
 
   function handleUpdateBrief(nextBrief: ProjectBrief) {
-    setEditedBrief(nextBrief);
+    briefEditRevisionRef.current += 1;
+    setCurrentEditedBrief(nextBrief);
     setHasUserEditedBrief(true);
     setPendingRegenerateBriefConfirm(false);
   }
@@ -388,10 +487,14 @@ export function App() {
     if (!generatedBrief) {
       return;
     }
-    setEditedBrief(structuredClone(generatedBrief));
+    setCurrentEditedBrief(structuredClone(generatedBrief));
     setHasUserEditedBrief(false);
     setPendingRegenerateBriefConfirm(false);
   }
+
+  const currentResolutionRecords = Object.values(resolutions);
+  const resolutionsAreStale = Boolean(generatedBrief && areQuestionResolutionsStale(generatedBrief.userProvidedAnswers, currentResolutionRecords));
+  const analysisIsStale = isAnalysisStale(requestText, analyzedRequest, analysis, isAnalyzing);
 
   function handleStartBuilding() {
     setActiveSection("workspace");
@@ -522,6 +625,13 @@ export function App() {
               onGenerateQuestions={() => {
                 void handleGenerateQuestions();
               }}
+              resolutions={resolutions}
+              answerDrafts={answerDrafts}
+              resolvingQuestionIds={resolvingQuestionIds}
+              answerErrors={answerErrors}
+              answersDisabled={analysisIsStale || isAnalyzing}
+              onAnswerDraftChange={handleAnswerDraftChange}
+              onSubmitAnswer={(question) => { void handleSubmitAnswer(question); }}
               generatedBrief={generatedBrief}
               editedBrief={editedBrief}
               hasUserEditedBrief={hasUserEditedBrief}
@@ -538,6 +648,7 @@ export function App() {
               }}
               onUpdateBrief={handleUpdateBrief}
               onRestoreGeneratedBrief={handleRestoreGeneratedBrief}
+              resolutionsAreStale={resolutionsAreStale}
             />
           </div>
 

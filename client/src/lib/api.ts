@@ -8,13 +8,19 @@ import {
   HealthResponseSchema,
   QuestionsRequestSchema,
   QuestionsResponseSchema,
+  QuestionResolutionRequestSchema,
+  QuestionResolutionResponseSchema,
   buildBriefDocxFilename,
   buildBriefPdfFilename,
   type AnalyzeResponse,
+  type ClarificationQuestion,
   type BriefGenerateResponse,
   type HealthResponse,
   type ProjectBrief,
   type QuestionsResponse,
+  type QuestionResolutionRequest,
+  type QuestionResolutionRecord,
+  type QuestionResolutionResponse,
 } from "@briefready/shared";
 import type { ZodType } from "zod";
 
@@ -224,10 +230,14 @@ export async function generateEditableProjectBrief(
   request: string,
   analysis: AnalyzeResponse,
   fetchFn: typeof fetch = fetch,
+  resolutions: QuestionResolutionRecord[] = [],
+  questions: ClarificationQuestion[] = [],
 ): Promise<BriefGenerateResponse> {
   const validatedPayload = BriefGenerateRequestSchema.safeParse({
     request,
     analysis,
+    resolutions,
+    questions,
   });
 
   if (!validatedPayload.success) {
@@ -247,6 +257,28 @@ export async function generateEditableProjectBrief(
     responseSchema: BriefGenerateResponseSchema,
     invalidResponseMessage:
       "Server returned a project brief that failed schema validation.",
+    fetchFn,
+  });
+}
+
+export async function resolveClarificationAnswer(
+  payload: QuestionResolutionRequest,
+  fetchFn: typeof fetch = fetch,
+): Promise<QuestionResolutionResponse> {
+  const validatedPayload = QuestionResolutionRequestSchema.safeParse(payload);
+  if (!validatedPayload.success) {
+    throw new ApiClientError({
+      message: validatedPayload.error.issues[0]?.message ?? "Review the answer and try again.",
+      code: "CLIENT_VALIDATION_ERROR",
+      status: 400,
+      retryable: false,
+    });
+  }
+  return postJsonAndParse({
+    path: "/api/questions/resolve",
+    payload: validatedPayload.data,
+    responseSchema: QuestionResolutionResponseSchema,
+    invalidResponseMessage: "Server returned an invalid answer resolution.",
     fetchFn,
   });
 }

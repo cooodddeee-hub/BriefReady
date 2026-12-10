@@ -50,6 +50,7 @@ interface ProjectBriefSectionProps {
   onCancelRegenerate: () => void;
   onUpdateBrief: (nextBrief: ProjectBrief) => void;
   onRestoreGenerated: () => void;
+  resolutionsAreStale?: boolean;
 }
 
 const STATUS_BADGE_CONFIG: Record<
@@ -244,6 +245,7 @@ export function ProjectBriefSection({
   onCancelRegenerate,
   onUpdateBrief,
   onRestoreGenerated,
+  resolutionsAreStale = false,
 }: ProjectBriefSectionProps) {
   const [copied, setCopied] = useState(false);
   const [copyError, setCopyError] = useState<string | null>(null);
@@ -386,6 +388,11 @@ export function ProjectBriefSection({
       className="brief-surface flex flex-col rounded-2xl p-5 sm:p-6"
       aria-busy={isGenerating || isExportingAny}
     >
+      {editedBrief && resolutionsAreStale && (
+        <div role="status" className="mb-4 rounded-xl border border-[#D99B78] bg-[#F5E5D9] px-4 py-3 text-sm text-[#77391F]">
+          Clarification answers have changed since this brief was generated. Regenerate to include the accepted answers. Manual edits will remain in place until you confirm replacement.
+        </div>
+      )}
       <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
         <div className="flex flex-wrap items-center gap-2.5">
           <div className="flex items-center gap-2">
@@ -941,6 +948,25 @@ export function ProjectBriefSection({
                 onUpdateBrief({ ...editedBrief, acceptanceCriteria })
               }
             />
+
+            {(editedBrief.userProvidedAnswers ?? []).length > 0 && (
+              <section aria-labelledby="brief-user-answers-heading" className="space-y-3 rounded-xl border border-[#B8C5A2] bg-[#EDF0E8] p-4">
+                <div>
+                  <h4 id="brief-user-answers-heading" className="text-xs font-semibold uppercase tracking-[0.14em] text-[#35402F]">User-Provided Answers &amp; Resolved Decisions</h4>
+                  <p className="mt-1 text-[11px] text-[#53594F]">These answers are separate from original request evidence and retain their own provenance.</p>
+                </div>
+                {(editedBrief.userProvidedAnswers ?? []).map((item) => (
+                  <article key={item.questionId} className="rounded-lg border border-[#B8C5A2] bg-[#FFFCF5] p-3 text-xs text-[#35402F]">
+                    <p className="font-semibold">{item.questionText}</p>
+                    <p className="mt-2 whitespace-pre-wrap"><strong>User-provided answer:</strong> {item.answer}</p>
+                    <p className="mt-2">Answer: {item.answerStatus} · Resolution: {item.resolutionStatus.replaceAll("_", " ")} · Disposition: {item.disposition}</p>
+                    <p className="mt-1">Interpretation: {item.interpretation}</p>
+                    {item.followUpQuestion && <p className="mt-1">Still needed: {item.followUpQuestion}</p>}
+                    <p className="mt-2 font-medium">Source: User-provided answer — not original client evidence.</p>
+                  </article>
+                ))}
+              </section>
+            )}
           </div>
         )}
       </div>

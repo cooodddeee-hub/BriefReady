@@ -1,5 +1,5 @@
 import { Router } from "express";
-import { QuestionsRequestSchema } from "../ai/ai.schema.js";
+import { QuestionsRequestSchema, QuestionResolutionRequestSchema } from "../ai/ai.schema.js";
 import type { AiService } from "../ai/ai.types.js";
 import { createCloudflareAiService } from "../ai/cloudflare.service.js";
 import { handleAiRouteError, sendValidationError } from "./aiError.js";
@@ -31,6 +31,20 @@ export function createQuestionsRouter(
         parsed.data.request,
         parsed.data.analysis,
       );
+      res.status(200).json(result);
+    } catch (error) {
+      handleAiRouteError(error, res, next);
+    }
+  });
+
+  router.post("/resolve", async (req, res, next) => {
+    const parsed = QuestionResolutionRequestSchema.safeParse(req.body);
+    if (!parsed.success) {
+      sendValidationError(res, parsed.error);
+      return;
+    }
+    try {
+      const result = await aiService.resolveQuestionAnswer(parsed.data);
       res.status(200).json(result);
     } catch (error) {
       handleAiRouteError(error, res, next);

@@ -1,6 +1,7 @@
 import {
   BriefGenerateResponseSchema,
   type AnalyzeResponse,
+  type ClarificationQuestion,
   type BriefBudget,
   type BriefGenerateResponse,
   type BriefItemStatus,
@@ -9,8 +10,10 @@ import {
   type BriefUnresolvedDecision,
   type ConfirmedRequirement,
   type UnclearRequirement,
+  type QuestionResolutionRecord,
 } from "@briefready/shared";
 import type { AiRawBriefOutput } from "./ai.schema.js";
+import { AiServiceError } from "./ai.types.js";
 
 const FUTURE_FEATURE_PATTERN =
   /\b(eventually|later|future[\s-]?phase|phase\s*2|next\s*phase|post[\s-]?launch)\b/i;
@@ -81,7 +84,6 @@ function buildAnalysisLookup(analysis: AnalyzeResponse): AnalysisLookup {
       futureUnclearIds.add(item.id);
     }
   }
-
   return {
     confirmedById,
     unclearById,
@@ -233,7 +235,76 @@ export function normalizeAndVerifyProjectBrief(
   originalRequest: string,
   analysis: AnalyzeResponse,
   model: string,
+  resolutions: QuestionResolutionRecord[] = [],
+  questions: ClarificationQuestion[] = [],
 ): BriefGenerateResponse {
+  const resolutionQuestionIds = resolutions.map((item) => item.questionId);
+  if (new Set(resolutionQuestionIds).size !== resolutionQuestionIds.length) {
+    throw new AiServiceError({
+      code: "AI_INVALID_RESPONSE",
+      statusCode: 400,
+      message: "Answer records must have unique question IDs.",
+      retryable: false,
+    });
+  }
+  const unresolvedIds = new Set([
+    ...analysis.unclear.map((item) => item.id),
+    ...analysis.missing.map((item) => item.id),
+    ...analysis.needsReview.map((item) => item.id),
+  ]);
+  const questionsById = new Map(questions.map((question) => [question.id, question]));
+  if (questionsById.size !== questions.length) {
+    throw new AiServiceError({ code: "AI_INVALID_RESPONSE", statusCode: 400, message: "Question IDs must be unique.", retryable: false });
+  }
+  if (resolutions.length > 0 && questions.length === 0) {
+    throw new AiServiceError({ code: "AI_INVALID_RESPONSE", statusCode: 400, message: "Question context is required when submitting answer resolutions.", retryable: false });
+  }
+  for (const question of questions) {
+    if (question.relatedRequirementId !== null && !unresolvedIds.has(question.relatedRequirementId)) {
+      throw new AiServiceError({ code: "AI_INVALID_RESPONSE", statusCode: 400, message: "A question references a requirement outside this analysis.", retryable: false });
+    }
+  }
+  const seenResolutionIds = new Set<string>();
+  for (const resolution of resolutions) {
+    const question = questionsById.get(resolution.questionId);
+    if (seenResolutionIds.has(resolution.questionId) || !question || question.question !== resolution.questionText || question.relatedRequirementId !== resolution.relatedRequirementId) {
+      throw new AiServiceError({ code: "AI_INVALID_RESPONSE", statusCode: 400, message: "Each answer must match exactly one generated question.", retryable: false });
+    }
+    seenResolutionIds.add(resolution.questionId);
+  }
+  if (
+    resolutions.some(
+      (item) =>
+        item.relatedRequirementId !== null &&
+        !unresolvedIds.has(item.relatedRequirementId),
+    )
+  ) {
+    throw new AiServiceError({
+      code: "AI_INVALID_RESPONSE",
+      statusCode: 400,
+      message: "An answer references a requirement outside this analysis.",
+      retryable: false,
+    });
+  }
+  const questionsByRequirement = new Map<string, ClarificationQuestion[]>();
+  for (const question of questions) {
+    if (question.relatedRequirementId === null) continue;
+    const relatedQuestions = questionsByRequirement.get(question.relatedRequirementId) ?? [];
+    relatedQuestions.push(question);
+    questionsByRequirement.set(question.relatedRequirementId, relatedQuestions);
+  }
+  const resolutionsByQuestion = new Map(resolutions.map((resolution) => [resolution.questionId, resolution]));
+  const resolvedRequirementIds = new Set(
+    Array.from(questionsByRequirement.entries())
+      .filter(([, requirementQuestions]) => {
+        const answers = requirementQuestions.map((question) => resolutionsByQuestion.get(question.id));
+        if (answers.some((answer) => !answer)) return false;
+        const acceptedAnswers = answers as QuestionResolutionRecord[];
+        const dispositions = new Set(acceptedAnswers.map((answer) => answer.disposition));
+        return acceptedAnswers.every((answer) => answer.resolutionStatus === "resolved" && answer.disposition !== "undecided") && dispositions.size === 1;
+      })
+      .map(([requirementId]) => requirementId),
+  );
   const lookup = buildAnalysisLookup(analysis);
   const nowIso = new Date().toISOString();
 
@@ -325,7 +396,7 @@ export function normalizeAndVerifyProjectBrief(
         ...deferred,
         id: `excl-${scopeExcluded.length + 1}`,
         text: `Deferred / future-phase item (To Be Confirmed for Phase 1 exclusion): ${deferred.text}`,
-        status: "to_be_confirmed",
+        status: "to_be_confirmed" as const,
       });
     }
   }
@@ -448,11 +519,11 @@ export function normalizeAndVerifyProjectBrief(
         id: decision.id,
         topic: decision.topic,
         detail: decision.detail,
-        status: "to_be_confirmed",
+        status: "to_be_confirmed" as const,
         relatedRequirementId,
         evidence,
       };
-    });
+    }).filter((decision) => !decision.relatedRequirementId || !resolvedRequirementIds.has(decision.relatedRequirementId));
 
   // Ensure every unclear, missing, and needsReview item is surfaced in unresolvedDecisions.
   const coveredUnresolvedIds = new Set(
@@ -466,6 +537,7 @@ export function normalizeAndVerifyProjectBrief(
     ...analysis.missing,
     ...analysis.needsReview,
   ]) {
+    if (resolvedRequirementIds.has(item.id)) continue;
     if (!coveredUnresolvedIds.has(item.id)) {
       unresolvedDecisions.push({
         id: `unres-${unresolvedDecisions.length + 1}`,
@@ -493,6 +565,7 @@ export function normalizeAndVerifyProjectBrief(
       technicalRequirements,
       unresolvedDecisions,
       acceptanceCriteria,
+      userProvidedAnswers: resolutions,
       generatedDate: nowIso,
     },
     meta: {
