@@ -7,6 +7,8 @@ import type {
   QuestionResolutionRecord,
   QuestionResolutionRequest,
   QuestionResolutionResponse,
+  MultiSourceAnalyzeRequest,
+  MultiSourceAnalyzeResponse,
 } from "@briefready/shared";
 
 export interface CloudflareChatMessage {
@@ -75,6 +77,8 @@ export class AiServiceError extends Error {
 export interface AiService {
   runSmokeTest(message: string): Promise<AiTestResponse>;
   analyzeRequest(request: string): Promise<AnalyzeResponse>;
+  /** Optional for legacy test/custom AiService implementations; production service provides it. */
+  analyzeSources?(input: MultiSourceAnalyzeRequest): Promise<MultiSourceAnalyzeResponse>;
   generateQuestions(
     request: string,
     analysis: AnalyzeResponse,

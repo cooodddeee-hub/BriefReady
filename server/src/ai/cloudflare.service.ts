@@ -8,6 +8,8 @@ import type {
   QuestionResolutionRecord,
   QuestionResolutionRequest,
   QuestionResolutionResponse,
+  MultiSourceAnalyzeRequest,
+  MultiSourceAnalyzeResponse,
 } from "@briefready/shared";
 import { env } from "../config/env.js";
 import {
@@ -16,19 +18,27 @@ import {
   buildProjectBriefMessages,
   buildQuestionAnswerResolutionMessages,
   buildRequirementAnalysisMessages,
+  buildMultiSourceRelationshipsMessages,
+  buildMultiSourceSourceMessages,
 } from "./ai.prompts.js";
 import {
   AI_ANALYSIS_JSON_SCHEMA,
+  AI_MULTI_SOURCE_RELATIONSHIPS_JSON_SCHEMA,
+  buildAiMultiSourceSourceJsonSchema,
   AI_BRIEF_JSON_SCHEMA,
   AI_TEST_RESPONSE_JSON_SCHEMA,
   buildQuestionsJsonSchema,
   buildQuestionResolutionJsonSchema,
   parseAiTestResponse,
   parseRawAnalysisOutput,
+  parseRawMultiSourceRelationshipsOutput,
+  parseRawMultiSourceSourceOutput,
   parseRawBriefOutput,
   parseRawQuestionsOutput,
   parseRawQuestionResolutionOutput,
+  getCloudflareResponseDiagnostics,
 } from "./ai.schema.js";
+import type { CloudflareResponseDiagnostics } from "./ai.schema.js";
 import {
   AiServiceError,
   type AiService,
@@ -38,8 +48,9 @@ import {
   type CloudflareServiceDeps,
 } from "./ai.types.js";
 import { normalizeAndVerifyProjectBrief } from "./brief.guard.js";
-import { checkRequirementCoverage } from "./coverage.checker.js";
+import { checkRequirementCoverage, extractSourceCandidateClauses, MAX_SOURCE_CANDIDATE_CLAUSES } from "./coverage.checker.js";
 import { verifyAnalysisRequirements } from "./evidence.verifier.js";
+import { getSourceClassificationIdIssue, guardMultiSourceAnalysis } from "./multi-source.guard.js";
 import { normalizeAndValidateQuestions } from "./questions.guard.js";
 import { getQuestionResolutionRequestIssue, guardQuestionResolution } from "./question-resolution.guard.js";
 
@@ -52,6 +63,8 @@ const MAX_TRANSIENT_RETRIES = 1;
 export type AiOperationName =
   | "smoke_test"
   | "analyze_request"
+  | "analyze_sources"
+  | "compare_source_findings"
   | "generate_questions"
   | "resolve_question_answer"
   | "generate_brief";
@@ -279,6 +292,126 @@ export class CloudflareAiService implements AiService {
     };
   }
 
+  async analyzeSources(input: MultiSourceAnalyzeRequest): Promise<MultiSourceAnalyzeResponse> {
+    // Isolate extraction calls so the model has no field in which to choose or reassign source identity.
+    const sourcePlans = input.sources.map((source, index) => ({
+      sourceId: `source-${index + 1}`,
+      clauses: extractSourceCandidateClauses(source.text, `source-${index + 1}`),
+    }));
+    if (sourcePlans.some((plan) => plan.clauses.length > MAX_SOURCE_CANDIDATE_CLAUSES)) {
+      throw new AiServiceError({
+        code: "AI_BAD_REQUEST",
+        statusCode: 400,
+        message: "This source contains too many clauses to analyze completely. Split it into shorter source segments.",
+      });
+    }
+
+    const extractions = await Promise.all(sourcePlans.map(async ({ sourceId, clauses }) => {
+      if (clauses.length === 0) {
+        return { sourceId, clauses, output: { clauses: [] } };
+      }
+      let classificationValidationFailure = false;
+      try {
+        let providerDiagnostics: (CloudflareResponseDiagnostics & { providerHttpStatus: number; requestId: string }) | undefined;
+        const output = await this.runJsonPrompt({
+          operation: "analyze_sources",
+          messages: buildMultiSourceSourceMessages(clauses),
+          responseFormat: { type: "json_schema", json_schema: buildAiMultiSourceSourceJsonSchema(clauses.map((clause) => clause.clauseId)) },
+          // The 1,024-token cap could truncate several concise atomic findings
+          // plus their complete source sentences. Use the existing bounded
+          // 2,048-token default (or a lower configured value), never more.
+          maxTokens: Math.min(this.config.maxTokens ?? DEFAULT_MAX_TOKENS, DEFAULT_MAX_TOKENS),
+          timeoutMs: this.resolveOperationTimeoutMs(),
+          parseEnvelope: parseRawMultiSourceSourceOutput,
+          captureProviderDiagnostics: (envelopePayload, providerHttpStatus, requestId) => {
+            providerDiagnostics = {
+              ...getCloudflareResponseDiagnostics(envelopePayload),
+              providerHttpStatus,
+              requestId,
+            };
+          },
+        });
+        // Validate after Zod parsing so normalized (for example, whitespace-trimmed)
+        // duplicate IDs are rejected before this source is marked successful.
+        const classificationIssue = getSourceClassificationIdIssue(clauses, output);
+        if (classificationIssue) {
+          classificationValidationFailure = true;
+          if (classificationIssue === "duplicate_clause_id") {
+            console.warn(
+              `[ai] event=source_extraction_validation_failed sourceId=${sourceId} outcome=duplicate_clause_id expectedClassificationCount=${clauses.length} returnedClassificationCount=${output.clauses.length}`,
+            );
+          }
+          throw new AiServiceError({
+            code: "AI_INVALID_RESPONSE",
+            statusCode: 502,
+            message: "AI model output failed source extraction validation.",
+          });
+        }
+        const findingCount = output.clauses.reduce((sum, result) => sum + result.findings.length, 0);
+        const outcome = findingCount > 0 ? "findings_extracted" : "no_findings_returned";
+        if (outcome === "no_findings_returned" && providerDiagnostics) {
+          const metadata = providerDiagnostics;
+          const fields = [
+            `requestId=${metadata.requestId ?? "unavailable"}`,
+            `sourceId=${sourceId}`,
+            `providerHttpStatus=${metadata.providerHttpStatus}`,
+            `providerSuccess=${metadata.providerSuccess}`,
+            `errorsEmpty=${metadata.errorsEmpty}`,
+            `responsePath=${metadata.responsePath}`,
+            `responseType=${metadata.responseType}`,
+            ...(metadata.responseCharacterLength !== undefined ? [`responseCharacterLength=${metadata.responseCharacterLength}`] : []),
+            ...(metadata.responseObjectKeys ? [`responseObjectKeys=${metadata.responseObjectKeys.join(",")}`] : []),
+            ...(metadata.usage?.promptTokens !== undefined ? [`promptTokens=${metadata.usage.promptTokens}`] : []),
+            ...(metadata.usage?.completionTokens !== undefined ? [`completionTokens=${metadata.usage.completionTokens}`] : []),
+            ...(metadata.usage?.totalTokens !== undefined ? [`totalTokens=${metadata.usage.totalTokens}`] : []),
+            ...(metadata.completionMetadata ? [`completionMetadata=${metadata.completionMetadata}`] : []),
+            `parsedFindingCount=${findingCount}`,
+            `outcome=${outcome}`,
+          ];
+          console.info(`[ai] event=source_extraction_diagnostic ${fields.join(" ")}`);
+        } else {
+          console.info(`[ai] event=source_extraction_complete sourceId=${sourceId} outcome=${outcome} findingCount=${findingCount}`);
+        }
+        return { sourceId, clauses, output };
+      } catch (error) {
+        if (!classificationValidationFailure) {
+          console.warn(`[ai] event=source_extraction_complete sourceId=${sourceId} outcome=failed`);
+        }
+        throw error;
+      }
+    }));
+
+    // Validate clause completeness before relationship generation so omitted or
+    // misattributed classifications cannot be hidden by a later AI pass.
+    const baseAnalysis = guardMultiSourceAnalysis(input, extractions, { relationships: [] }, this.config.model.trim());
+    const serverFindings = baseAnalysis.findings;
+    const hasCrossSourcePair = new Set(serverFindings.map((finding) => finding.sourceId)).size > 1;
+    if (!hasCrossSourcePair) {
+      console.info("[ai] event=relationship_stage outcome=skipped reason=no_cross_source_findings validRelationshipCount=0");
+      return baseAnalysis;
+    }
+
+    const relationships = await this.runJsonPrompt({
+      operation: "compare_source_findings",
+      messages: buildMultiSourceRelationshipsMessages(
+        input.sources.map((source, index) => ({ sourceId: `source-${index + 1}`, label: source.label })),
+        serverFindings,
+      ),
+      responseFormat: { type: "json_schema", json_schema: AI_MULTI_SOURCE_RELATIONSHIPS_JSON_SCHEMA },
+      maxTokens: Math.min(this.config.maxTokens ?? DEFAULT_MAX_TOKENS, 1024),
+      timeoutMs: this.resolveOperationTimeoutMs(),
+      parseEnvelope: parseRawMultiSourceRelationshipsOutput,
+    });
+    if (relationships.relationships.length === 0) {
+      console.info("[ai] event=relationship_stage outcome=completed validRelationshipCount=0");
+      return baseAnalysis;
+    }
+
+    const analysis = guardMultiSourceAnalysis(input, extractions, relationships, this.config.model.trim());
+    console.info(`[ai] event=relationship_stage outcome=completed validRelationshipCount=${analysis.relationships.length}`);
+    return analysis;
+  }
+
   async generateQuestions(
     originalRequest: string,
     analysis: AnalyzeResponse,
@@ -396,6 +529,7 @@ export class CloudflareAiService implements AiService {
     maxTokens: number;
     timeoutMs?: number;
     parseEnvelope: (envelopePayload: unknown) => T;
+    captureProviderDiagnostics?: (envelopePayload: unknown, providerHttpStatus: number, requestId: string) => void;
   }): Promise<T> {
     const requestId = crypto.randomUUID().slice(0, 8);
     const accountId = this.config.accountId?.trim();
@@ -470,6 +604,8 @@ export class CloudflareAiService implements AiService {
           payload,
           effectiveTimeoutMs,
           options.parseEnvelope,
+          options.captureProviderDiagnostics,
+          requestId,
         );
         const totalElapsedMs = Date.now() - totalStartMs;
         console.info(
@@ -532,6 +668,8 @@ export class CloudflareAiService implements AiService {
     payload: CloudflareRunPayload,
     timeoutMs: number,
     parseEnvelope: (envelopePayload: unknown) => T,
+    captureProviderDiagnostics?: (envelopePayload: unknown, providerHttpStatus: number, requestId: string) => void,
+    requestId?: string,
   ): Promise<T> {
     const controller = new AbortController();
     const timer = setTimeout(() => {
@@ -606,6 +744,7 @@ export class CloudflareAiService implements AiService {
       });
     }
 
+    captureProviderDiagnostics?.(jsonEnvelope, response.status, requestId ?? "unavailable");
     return parseEnvelope(jsonEnvelope);
   }
 }

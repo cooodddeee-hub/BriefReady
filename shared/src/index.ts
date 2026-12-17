@@ -43,6 +43,36 @@ export {
 } from "./schemas/analyze.js";
 
 export {
+  MAX_AGGREGATE_SOURCE_TEXT_LENGTH,
+  MAX_ANALYSIS_SOURCES,
+  MAX_MULTI_SOURCE_FINDINGS,
+  MAX_MULTI_SOURCE_FINDINGS_PER_SOURCE,
+  MAX_MULTI_SOURCE_RELATIONSHIPS,
+  MAX_SOURCE_LABEL_LENGTH,
+  MAX_SOURCE_TEXT_LENGTH,
+  MultiSourceAnalyzeRequestSchema,
+  MultiSourceAnalyzeResponseSchema,
+  MultiSourceClauseClassificationSchema,
+  MultiSourceClauseResultSchema,
+  MultiSourceEvidenceIssueSchema,
+  MultiSourceEvidenceStatusSchema,
+  MultiSourceFindingClassificationSchema,
+  MultiSourceFindingSchema,
+  MultiSourceRelationshipSchema,
+  SourceCatalogEntrySchema,
+  SourceExtractionStatusSchema,
+  SourceInputSchema,
+  type MultiSourceAnalyzeRequest,
+  type MultiSourceAnalyzeResponse,
+  type MultiSourceClauseResult,
+  type MultiSourceFinding,
+  type MultiSourceRelationship,
+  type SourceCatalogEntry,
+  type SourceExtractionStatus,
+  type SourceInput,
+} from "./schemas/multiSourceAnalysis.js";
+
+export {
   ClarificationCategorySchema,
   ClarificationQuestionSchema,
   AnswerStatusSchema,

@@ -8,11 +8,35 @@ import type {
 import {
   ApiClientError,
   analyzeClientRequest,
+  analyzeMultipleSources,
   exportProjectBriefDocx,
   exportProjectBriefPdf,
   generateClarificationQuestions,
   generateEditableProjectBrief,
 } from "../src/lib/api.js";
+
+const VALID_MULTI_SOURCE_RESPONSE = {
+  sources: [
+    { sourceId: "source-1", label: "Client email", extractionStatus: "findings_extracted" },
+    { sourceId: "source-2", label: "Meeting notes", extractionStatus: "no_findings_returned" },
+  ],
+  findings: [
+    {
+      id: "finding-1", sourceId: "source-1", title: "Payment support", description: "Payment support was requested.", priority: "high",
+      proposedClassification: "confirmed", evidence: "Support payments", evidenceContext: "Support payments", evidenceStatus: "context_matched", evidenceIssue: null, requiresHumanReview: true,
+    },
+  ],
+  clauses: [
+    { sourceId: "source-1", clauseId: "source-1-clause-1", originalText: "Support payments", originalContext: "Support payments", proposedClassification: "requirement", findingIds: ["finding-1"], requiresHumanReview: true },
+  ],
+  relationships: [],
+  sourceCoverage: [
+    { sourceId: "source-1", totalClauses: 1, classifiedClauses: 1, requirementProposals: 1, ambiguousProposals: 0, notRequirementProposals: 0, clausesWithFindings: 1, uncoveredClauseIds: [], requiresHumanReview: true },
+    { sourceId: "source-2", totalClauses: 0, classifiedClauses: 0, requirementProposals: 0, ambiguousProposals: 0, notRequirementProposals: 0, clausesWithFindings: 0, uncoveredClauseIds: [], requiresHumanReview: true },
+  ],
+  verification: { contextMatchedCount: 1, partialContextCount: 0, unverifiedCount: 0, requiresHumanReview: true },
+  meta: { model: "test-model", analyzedAt: "2026-12-10T00:00:00.000Z" },
+};
 
 const VALID_RESPONSE: AnalyzeResponse = {
   confirmed: [
@@ -208,6 +232,66 @@ describe("analyzeClientRequest", () => {
         assert.equal(err.code, "INVALID_API_RESPONSE");
         return true;
       },
+    );
+  });
+});
+
+describe("analyzeMultipleSources", () => {
+  it("posts source inputs to the multi-source route and validates the response", async () => {
+    let capturedUrl = "";
+    let capturedBody: unknown;
+    const result = await analyzeMultipleSources(
+      [
+        { label: " Client email ", text: "Support payments." },
+        { label: "Meeting notes", text: "Discussed payment options." },
+      ],
+      async (input, init) => {
+        capturedUrl = String(input);
+        capturedBody = JSON.parse(String(init?.body));
+        return new Response(JSON.stringify(VALID_MULTI_SOURCE_RESPONSE), { status: 200 });
+      },
+    );
+    assert.equal(capturedUrl, "/api/analyze/sources");
+    assert.deepEqual(capturedBody, {
+      sources: [
+        { label: "Client email", text: "Support payments." },
+        { label: "Meeting notes", text: "Discussed payment options." },
+      ],
+    });
+    assert.deepEqual(result, VALID_MULTI_SOURCE_RESPONSE);
+  });
+
+  it("rejects invalid source input before the network call", async () => {
+    let called = false;
+    await assert.rejects(
+      () => analyzeMultipleSources([{ label: "Only one", text: "Some text" }] as never, async () => {
+        called = true;
+        throw new Error("Should not call fetch");
+      }),
+      (error: unknown) => error instanceof ApiClientError && error.code === "CLIENT_VALIDATION_ERROR",
+    );
+    assert.equal(called, false);
+  });
+
+  it("fails safely for malformed JSON and schema-mismatched successful responses", async () => {
+    for (const body of ["not-json", JSON.stringify({ ...VALID_MULTI_SOURCE_RESPONSE, findings: [{ id: "bad" }] })]) {
+      await assert.rejects(
+        () => analyzeMultipleSources([
+          { label: "One", text: "Some source text" },
+          { label: "Two", text: "Other source text" },
+        ], async () => new Response(body, { status: 200 })),
+        (error: unknown) => error instanceof ApiClientError && error.code === "INVALID_API_RESPONSE",
+      );
+    }
+  });
+
+  it("surfaces rate limits as retryable and preserves the input draft at the caller", async () => {
+    await assert.rejects(
+      () => analyzeMultipleSources([
+        { label: "One", text: "Some source text" },
+        { label: "Two", text: "Other source text" },
+      ], async () => new Response(JSON.stringify({ error: "Too many requests" }), { status: 429 })),
+      (error: unknown) => error instanceof ApiClientError && error.status === 429 && error.retryable,
     );
   });
 });

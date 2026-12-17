@@ -3,6 +3,8 @@ import {
   AiTestRequestSchema,
   AiTestResponseSchema,
   AnalyzeRequestSchema,
+  MAX_MULTI_SOURCE_FINDINGS_PER_SOURCE,
+  MAX_MULTI_SOURCE_RELATIONSHIPS,
   BriefDocxExportRequestSchema,
   BriefGenerateRequestSchema,
   BriefItemStatusSchema,
@@ -11,6 +13,7 @@ import {
   QuestionsRequestSchema,
   QuestionResolutionAiResultSchema,
   QuestionResolutionRequestSchema,
+  MultiSourceAnalyzeRequestSchema,
   RequirementItemSchema,
   RequirementPrioritySchema,
   type AiTestResponse,
@@ -19,17 +22,107 @@ import {
   type QuestionResolutionAiResult,
 } from "@briefready/shared";
 import { AiServiceError } from "./ai.types.js";
+import { MAX_SOURCE_CANDIDATE_CLAUSES } from "./coverage.checker.js";
 
 export {
   AiTestRequestSchema,
   AiTestResponseSchema,
   AnalyzeRequestSchema,
+  MultiSourceAnalyzeRequestSchema,
   BriefDocxExportRequestSchema,
   BriefGenerateRequestSchema,
   BriefPdfExportRequestSchema,
   QuestionsRequestSchema,
   QuestionResolutionRequestSchema,
 };
+
+const RAW_MULTI_SOURCE_FINDING_SCHEMA = {
+  type: "object",
+  properties: {
+    title: { type: "string" }, description: { type: "string" },
+    priority: { type: "string", enum: ["high", "medium", "low"] },
+    proposedClassification: { type: "string", enum: ["confirmed", "unclear"] },
+    evidence: { type: "string" },
+  },
+  required: ["title", "description", "priority", "proposedClassification", "evidence"],
+  additionalProperties: false,
+} as const;
+
+export function buildAiMultiSourceSourceJsonSchema(clauseIds: string[]): Record<string, unknown> {
+  return {
+    type: "object",
+    properties: {
+      clauses: {
+        type: "array",
+        minItems: clauseIds.length,
+        maxItems: clauseIds.length,
+        items: {
+          type: "object",
+          properties: {
+            clauseId: { type: "string", enum: clauseIds },
+            classification: { type: "string", enum: ["requirement", "not_requirement", "ambiguous"] },
+            findings: { type: "array", maxItems: MAX_MULTI_SOURCE_FINDINGS_PER_SOURCE, items: RAW_MULTI_SOURCE_FINDING_SCHEMA },
+          },
+          required: ["clauseId", "classification", "findings"],
+          additionalProperties: false,
+        },
+      },
+    },
+    required: ["clauses"],
+    additionalProperties: false,
+  };
+}
+
+export const AI_MULTI_SOURCE_RELATIONSHIPS_JSON_SCHEMA: Record<string, unknown> = {
+  type: "object",
+  properties: {
+    relationships: {
+      type: "array", maxItems: MAX_MULTI_SOURCE_RELATIONSHIPS,
+      items: {
+        type: "object",
+        properties: {
+          kind: { type: "string", enum: ["consistent", "conflict"] },
+          findingIds: { type: "array", minItems: 2, maxItems: 2, items: { type: "string" } },
+          explanation: { type: "string" },
+        },
+        required: ["kind", "findingIds", "explanation"],
+        additionalProperties: false,
+      },
+    },
+  },
+  required: ["relationships"],
+  additionalProperties: false,
+};
+
+const RawMultiSourceFindingSchema = z.object({
+  title: z.string().trim().min(1).max(300),
+  description: z.string().trim().min(1).max(2000),
+  priority: RequirementPrioritySchema,
+  proposedClassification: z.enum(["confirmed", "unclear"]),
+  evidence: z.string().optional().transform((value) => value?.trim() ? value : null),
+}).strict();
+
+const RawMultiSourceClauseClassificationSchema = z.object({
+  clauseId: z.string().trim().min(1).max(100),
+  classification: z.enum(["requirement", "not_requirement", "ambiguous"]),
+  findings: z.array(RawMultiSourceFindingSchema).max(MAX_MULTI_SOURCE_FINDINGS_PER_SOURCE),
+}).strict();
+
+const RawMultiSourceRelationshipSchema = z.object({
+  kind: z.enum(["consistent", "conflict"]),
+  findingIds: z.array(z.string().trim().min(1).max(100)).length(2),
+  explanation: z.string().trim().min(1).max(1000),
+}).strict();
+
+export const AiRawMultiSourceSourceOutputSchema = z.object({
+  clauses: z.array(RawMultiSourceClauseClassificationSchema).max(MAX_SOURCE_CANDIDATE_CLAUSES),
+}).strict();
+export type AiRawMultiSourceSourceOutput = z.infer<typeof AiRawMultiSourceSourceOutputSchema>;
+
+export const AiRawMultiSourceRelationshipsOutputSchema = z.object({
+  relationships: z.array(RawMultiSourceRelationshipSchema).max(MAX_MULTI_SOURCE_RELATIONSHIPS),
+}).strict();
+export type AiRawMultiSourceRelationshipsOutput = z.infer<typeof AiRawMultiSourceRelationshipsOutputSchema>;
 
 /**
  * JSON Schema passed to Cloudflare Workers AI JSON Mode for smoke-test responses.
@@ -581,19 +674,104 @@ export const CloudflareApiEnvelopeSchema = z.object({
       choices: z
         .array(
           z.object({
+            finish_reason: z.string().optional(),
             message: z
               .object({
                 content: z.unknown().optional(),
               })
               .passthrough()
               .optional(),
-          }),
+          }).passthrough(),
         )
         .optional(),
     })
     .passthrough()
     .optional(),
 });
+
+/** Metadata safe to emit for an empty source extraction. Never contains model output values. */
+export interface CloudflareResponseDiagnostics {
+  providerSuccess: boolean;
+  errorsEmpty: boolean;
+  responsePath: "result.response" | "choices[0].message.content" | "direct_result" | "missing";
+  responseType: "string" | "object" | "array" | "number" | "boolean" | "null" | "undefined";
+  responseCharacterLength?: number;
+  responseObjectKeys?: string[];
+  usage?: { promptTokens?: number; completionTokens?: number; totalTokens?: number };
+  completionMetadata?: "stop" | "length" | "tool_calls" | "content_filter" | "function_call" | "error" | "other";
+}
+
+/** Extracts allowlisted envelope metadata without retaining or returning provider content. */
+export function getCloudflareResponseDiagnostics(
+  envelopePayload: unknown,
+): CloudflareResponseDiagnostics {
+  const envelope = CloudflareApiEnvelopeSchema.safeParse(envelopePayload);
+  if (!envelope.success) {
+    return {
+      providerSuccess: false,
+      errorsEmpty: false,
+      responsePath: "missing",
+      responseType: "undefined",
+    };
+  }
+
+  const result = envelope.data.result;
+  let value: unknown = result?.response;
+  let responsePath: CloudflareResponseDiagnostics["responsePath"] = "result.response";
+  if (value === undefined || value === null) {
+    value = result?.choices?.[0]?.message?.content;
+    responsePath = "choices[0].message.content";
+  }
+  if ((value === undefined || value === null) && result && isDirectStructuredResult(result)) {
+    value = result;
+    responsePath = "direct_result";
+  }
+
+  let responseType: CloudflareResponseDiagnostics["responseType"];
+  if (value === null) responseType = "null";
+  else if (Array.isArray(value)) responseType = "array";
+  else if (typeof value === "object") responseType = "object";
+  else if (typeof value === "string") responseType = "string";
+  else if (typeof value === "number") responseType = "number";
+  else if (typeof value === "boolean") responseType = "boolean";
+  else responseType = "undefined";
+
+  const usageValue = result?.usage;
+  const usageRecord = usageValue && typeof usageValue === "object" && !Array.isArray(usageValue)
+    ? usageValue as Record<string, unknown>
+    : undefined;
+  const usage: NonNullable<CloudflareResponseDiagnostics["usage"]> = {};
+  for (const [providerKey, safeKey] of [
+    ["prompt_tokens", "promptTokens"],
+    ["completion_tokens", "completionTokens"],
+    ["total_tokens", "totalTokens"],
+  ] as const) {
+    const count = usageRecord?.[providerKey];
+    if (typeof count === "number" && Number.isFinite(count) && count >= 0) {
+      usage[safeKey] = count;
+    }
+  }
+
+  const finishReason = result?.choices?.[0]?.finish_reason;
+  const knownFinishReasons = new Set(["stop", "length", "tool_calls", "content_filter", "function_call", "error"]);
+  const diagnostics: CloudflareResponseDiagnostics = {
+    providerSuccess: envelope.data.success,
+    errorsEmpty: (envelope.data.errors?.length ?? 0) === 0,
+    responsePath,
+    responseType,
+    ...(typeof value === "string" ? { responseCharacterLength: value.length } : {}),
+    ...(value !== null && typeof value === "object" && !Array.isArray(value)
+      // This diagnostic is only used for source extraction, whose output contract
+      // has one top-level property. Do not log arbitrary model-controlled keys.
+      ? { responseObjectKeys: Object.keys(value).filter((key) => key === "clauses") }
+      : {}),
+    ...(Object.keys(usage).length > 0 ? { usage } : {}),
+    ...(typeof finishReason === "string"
+      ? { completionMetadata: knownFinishReasons.has(finishReason) ? finishReason as NonNullable<CloudflareResponseDiagnostics["completionMetadata"]> : "other" }
+      : {}),
+  };
+  return diagnostics;
+}
 
 function unwrapMarkdownJsonFence(text: string): string {
   const trimmed = text.trim();
@@ -626,11 +804,9 @@ export function extractCloudflareModelOutput(envelopePayload: unknown): unknown 
     });
   }
 
-  if (!envelope.data.success || !envelope.data.result) {
-    const errorCodes =
-      envelope.data.errors?.map((e) => e.code ?? "unknown").join(",") ?? "none";
+  if (!envelope.data.success || (envelope.data.errors?.length ?? 0) > 0 || !envelope.data.result) {
     console.error(
-      `[ai] stage=envelope_parse reason=provider_unsuccessful errorCodes=${errorCodes}`,
+      `[ai] stage=envelope_parse reason=provider_unsuccessful providerSuccess=${envelope.data.success} errorCount=${envelope.data.errors?.length ?? 0}`,
     );
     throw new AiServiceError({
       code: "AI_INVALID_RESPONSE",
@@ -750,6 +926,37 @@ export function parseRawAnalysisOutput(
     });
   }
 
+  return validated.data;
+}
+
+/** Parses model output before source references and evidence are deterministically guarded. */
+export function parseRawMultiSourceSourceOutput(envelopePayload: unknown): AiRawMultiSourceSourceOutput {
+  const parsedOutput = extractCloudflareModelOutput(envelopePayload);
+  const validated = AiRawMultiSourceSourceOutputSchema.safeParse(parsedOutput);
+  if (!validated.success) {
+    const issuePaths = validated.error.issues.map((issue) => issue.path.join(".") || "root").join(",");
+    console.error(`[ai] stage=schema_validation target=multi_source_source issues=${issuePaths}`);
+    throw new AiServiceError({
+      code: "AI_INVALID_RESPONSE",
+      statusCode: 502,
+      message: "AI model output failed source extraction validation.",
+    });
+  }
+  return validated.data;
+}
+
+export function parseRawMultiSourceRelationshipsOutput(envelopePayload: unknown): AiRawMultiSourceRelationshipsOutput {
+  const parsedOutput = extractCloudflareModelOutput(envelopePayload);
+  const validated = AiRawMultiSourceRelationshipsOutputSchema.safeParse(parsedOutput);
+  if (!validated.success) {
+    const issuePaths = validated.error.issues.map((issue) => issue.path.join(".") || "root").join(",");
+    console.error(`[ai] stage=schema_validation target=multi_source_relationships issues=${issuePaths}`);
+    throw new AiServiceError({
+      code: "AI_INVALID_RESPONSE",
+      statusCode: 502,
+      message: "AI model output failed relationship validation.",
+    });
+  }
   return validated.data;
 }
 

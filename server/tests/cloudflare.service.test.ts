@@ -199,6 +199,41 @@ describe("CloudflareAiService", () => {
     );
   });
 
+  it("rejects provider-declared errors even with HTTP 200 and sanitizes their content", async () => {
+    for (const envelope of [
+      {
+        success: false,
+        errors: [{ code: 70001, message: "PROVIDER_ERROR_SECRET_MARKER" }],
+        result: { response: JSON.stringify({ status: "success", message: "ok", testResult: "ok" }) },
+      },
+      {
+        success: true,
+        errors: [{ code: 70002, message: "PROVIDER_ERROR_SECRET_MARKER" }],
+        result: { response: JSON.stringify({ status: "success", message: "ok", testResult: "ok" }) },
+      },
+    ]) {
+      const errors: string[] = [];
+      const originalError = console.error;
+      console.error = (...args: unknown[]) => { errors.push(args.map(String).join(" ")); };
+      const service = createCloudflareAiService({
+        config: makeConfig(),
+        fetchFn: async () => new Response(JSON.stringify(envelope), { status: 200 }),
+      });
+      try {
+        await assert.rejects(() => service.runSmokeTest("private prompt"), (error: unknown) => {
+          assert.ok(error instanceof AiServiceError);
+          assert.equal(error.code, "AI_INVALID_RESPONSE");
+          assert.equal(error.message, "Cloudflare Workers AI returned an unexpected response envelope.");
+          assert.equal(error.message.includes("PROVIDER_ERROR_SECRET_MARKER"), false);
+          return true;
+        });
+      } finally {
+        console.error = originalError;
+      }
+      assert.equal(errors.join("\n").includes("PROVIDER_ERROR_SECRET_MARKER"), false);
+    }
+  });
+
   it("does not retry Cloudflare authentication failures (401/403) and never leaks secrets", async () => {
     let calls = 0;
     const service = createCloudflareAiService({

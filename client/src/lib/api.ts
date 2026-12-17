@@ -8,6 +8,8 @@ import {
   HealthResponseSchema,
   QuestionsRequestSchema,
   QuestionsResponseSchema,
+  MultiSourceAnalyzeRequestSchema,
+  MultiSourceAnalyzeResponseSchema,
   QuestionResolutionRequestSchema,
   QuestionResolutionResponseSchema,
   buildBriefDocxFilename,
@@ -18,6 +20,8 @@ import {
   type HealthResponse,
   type ProjectBrief,
   type QuestionsResponse,
+  type MultiSourceAnalyzeRequest,
+  type MultiSourceAnalyzeResponse,
   type QuestionResolutionRequest,
   type QuestionResolutionRecord,
   type QuestionResolutionResponse,
@@ -191,6 +195,36 @@ export async function analyzeClientRequest(
     responseSchema: AnalyzeResponseSchema,
     invalidResponseMessage:
       "Server returned an analysis response that failed schema validation.",
+    fetchFn,
+  });
+}
+
+/** Analyze separately labeled source texts without changing the single-request API. */
+export async function analyzeMultipleSources(
+  rawSources: MultiSourceAnalyzeRequest["sources"],
+  fetchFn: typeof fetch = fetch,
+): Promise<MultiSourceAnalyzeResponse> {
+  const validatedRequest = MultiSourceAnalyzeRequestSchema.safeParse({
+    sources: rawSources,
+  });
+
+  if (!validatedRequest.success) {
+    throw new ApiClientError({
+      message:
+        validatedRequest.error.issues[0]?.message ??
+        "Please review the source labels and text before analyzing.",
+      code: "CLIENT_VALIDATION_ERROR",
+      status: 400,
+      retryable: false,
+    });
+  }
+
+  return postJsonAndParse({
+    path: "/api/analyze/sources",
+    payload: validatedRequest.data,
+    responseSchema: MultiSourceAnalyzeResponseSchema,
+    invalidResponseMessage:
+      "Server returned a multi-source analysis response that failed schema validation.",
     fetchFn,
   });
 }

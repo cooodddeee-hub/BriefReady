@@ -1,5 +1,5 @@
 import { Router } from "express";
-import { AnalyzeRequestSchema } from "../ai/ai.schema.js";
+import { AnalyzeRequestSchema, MultiSourceAnalyzeRequestSchema } from "../ai/ai.schema.js";
 import type { AiService } from "../ai/ai.types.js";
 import { createCloudflareAiService } from "../ai/cloudflare.service.js";
 import { handleAiRouteError, sendValidationError } from "./aiError.js";
@@ -12,6 +12,25 @@ export function createAnalyzeRouter(
   aiService: AiService = createCloudflareAiService(),
 ) {
   const router = Router();
+
+  /** POST /api/analyze/sources — extracts source-bound findings and proposed relationships. */
+  router.post("/sources", async (req, res, next) => {
+    const parsed = MultiSourceAnalyzeRequestSchema.safeParse(req.body);
+    if (!parsed.success) {
+      sendValidationError(res, parsed.error);
+      return;
+    }
+    if (!aiService.analyzeSources) {
+      res.status(501).json({ error: "Multi-source analysis is unavailable.", code: "OPERATION_UNAVAILABLE" });
+      return;
+    }
+    try {
+      const result = await aiService.analyzeSources(parsed.data);
+      res.status(200).json(result);
+    } catch (error) {
+      handleAiRouteError(error, res, next);
+    }
+  });
 
   /**
    * POST /api/analyze
