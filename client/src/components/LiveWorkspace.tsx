@@ -12,8 +12,11 @@ import {
 import { AnalysisWorkspace } from "./AnalysisWorkspace";
 import { MultiSourceInput } from "./MultiSourceInput";
 import { MultiSourceResults } from "./MultiSourceResults";
+import { ProjectReadinessSection } from "./ProjectReadinessSection";
+import { LiveWorkspaceTour } from "./LiveWorkspaceTour";
 import { areQuestionResolutionsStale, reconcileQuestionResolutions, replaceQuestionResolution } from "../lib/resolutionState";
 import { selectBriefAfterRegeneration } from "../lib/briefRegeneration";
+import { observeRepeatedScrollReveals } from "../lib/scrollReveals";
 import {
   AppShell,
   type ApiHealthState,
@@ -23,6 +26,7 @@ import { FeatureCards } from "./FeatureCards";
 import {
   AlertCircleIcon,
   ArrowRightIcon,
+  LayersIcon,
   RefreshIcon,
   SparklesIcon,
 } from "./Icons";
@@ -141,6 +145,7 @@ export function LiveWorkspace() {
   const briefEditRevisionRef = useRef(0);
 
   const [apiHealth, setApiHealth] = useState<ApiHealthState>("idle");
+  const scrollRevealRootRef = useRef<HTMLDivElement | null>(null);
   const requestTextareaRef = useRef<HTMLTextAreaElement | null>(null);
   const analysisContainerRef = useRef<HTMLDivElement | null>(null);
   const analyzeEpochRef = useRef(0);
@@ -151,6 +156,13 @@ export function LiveWorkspace() {
   const resolutionContextEpochRef = useRef(0);
   const answerSubmissionEpochsRef = useRef(new Map<string, number>());
   const inFlightAnswerIdsRef = useRef(new Set<string>());
+
+  useEffect(() => {
+    const root = scrollRevealRootRef.current;
+    return root
+      ? observeRepeatedScrollReveals(root, "[data-workspace-reveal]", "br-workspace-scroll-enabled")
+      : undefined;
+  }, []);
 
   function setCurrentEditedBrief(brief: ProjectBrief | null) {
     editedBriefRef.current = brief;
@@ -548,6 +560,16 @@ export function LiveWorkspace() {
   const currentResolutionRecords = Object.values(resolutions);
   const resolutionsAreStale = Boolean(generatedBrief && areQuestionResolutionsStale(generatedBrief.userProvidedAnswers, currentResolutionRecords));
   const analysisIsStale = isAnalysisStale(requestText, analyzedRequest, analysis, isAnalyzing);
+  const multiSourceAnalysisIsStale = Boolean(
+    multiSourceResult &&
+    analyzedSourceSnapshot !== JSON.stringify(sourceDrafts.map(({ label, text }) => ({ label: label.trim(), text }))),
+  );
+  const readinessSingleAnalysis = analysis && analyzedRequest && !isAnalyzing && requestText.trim() === analyzedRequest
+    ? analysis
+    : null;
+  const readinessMultiSourceAnalysis = multiSourceResult && !multiSourceAnalysisIsStale
+    ? multiSourceResult
+    : null;
 
   function handleStartBuilding() {
     setActiveSection("workspace");
@@ -573,10 +595,10 @@ export function LiveWorkspace() {
           void checkApiHealth();
         }}
       >
-        <div className="space-y-10">
+        <div ref={scrollRevealRootRef} className="br-workspace-scroll-root space-y-10">
           {/* Editorial introduction + the primary request action */}
           <section id="workspace" className="scroll-mt-24 space-y-6">
-            <div className="relative overflow-hidden rounded-[1.75rem] border border-[#D5CFC1] bg-[#FFFCF5] p-6 shadow-[0_2px_3px_rgba(34,37,31,0.04),0_20px_38px_-30px_rgba(34,37,31,0.55)] sm:p-9 lg:p-11">
+            <div data-workspace-reveal="left" className="relative overflow-hidden rounded-[1.75rem] border border-[#D5CFC1] bg-[#FFFCF5] p-6 shadow-[0_2px_3px_rgba(34,37,31,0.04),0_20px_38px_-30px_rgba(34,37,31,0.55)] sm:p-9 lg:p-11">
               <div aria-hidden="true" className="br-hero-paper-art pointer-events-none absolute right-12 top-12 hidden h-52 w-48 lg:block">
                 <span className="br-hero-sheet br-hero-sheet-back" />
                 <span className="br-hero-sheet br-hero-sheet-middle" />
@@ -591,7 +613,7 @@ export function LiveWorkspace() {
                     <SparklesIcon className="h-3.5 w-3.5 text-[#A54827]" />
                     Evidence-backed project planning
                   </span>
-                  <span className="text-xs font-medium text-[#53594F]">CodeAstra India 2026 · Team S8UL</span>
+                  <span className="text-xs font-medium text-[#53594F]">Live workspace</span>
                 </div>
 
                 <h1 className="br-editorial-heading mt-6 max-w-3xl text-4xl leading-[1.05] text-[#22251F] sm:text-5xl lg:text-6xl">
@@ -619,6 +641,10 @@ export function LiveWorkspace() {
                   >
                     See how it works
                   </a>
+                  <LiveWorkspaceTour
+                    analysisAvailable={Boolean(analysis && !analysisIsStale)}
+                    questionsAvailable={Boolean(questionsData)}
+                  />
                 </div>
 
                 <ol aria-label="BriefReady workflow steps" className="mt-8 flex flex-wrap items-center gap-2 border-t border-[#D5CFC1] pt-5">
@@ -633,36 +659,56 @@ export function LiveWorkspace() {
               </div>
             </div>
 
-            <RequestInputCard
-              value={requestText}
-              onChange={handleRequestChange}
-              onInsertExample={handleInsertExample}
-              onClear={handleClear}
-              onAnalyze={() => {
-                void handleAnalyze();
-              }}
-              onRetry={() => {
-                void handleAnalyze();
-              }}
-              validationError={validationError}
-              analysisError={analysisError}
-              submissionNotice={submissionNotice}
-              isAnalyzing={isAnalyzing}
-              textareaRef={requestTextareaRef}
-            />
-            <div className="flex flex-col gap-2 rounded-xl border border-[#D5CFC1] bg-[#F7F3EA] p-4 sm:flex-row sm:items-center sm:justify-between">
-              <div>
-                <p className="text-sm font-semibold text-[#22251F]">Have information in more than one place?</p>
-                <p className="mt-0.5 text-xs text-[#53594F]">Compare separate emails, notes, or other pasted text sources while keeping the existing single-request workflow available.</p>
-              </div>
-              <button
-                type="button"
-                aria-expanded={isMultiSourceMode}
-                aria-controls="multi-source-input-panel"
-                onClick={() => setIsMultiSourceMode((open) => !open)}
-                className="inline-flex min-h-10 shrink-0 items-center justify-center rounded-xl border border-[#D5CFC1] bg-[#FFFCF5] px-4 py-2 text-sm font-semibold text-[#4C5148] hover:border-[#A54827]/50 hover:text-[#77391F] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#A54827]"
-              >{isMultiSourceMode ? "Hide multi-source analysis" : "Analyze multiple sources"}</button>
+            <div data-workspace-reveal="right" data-workspace-reveal-order="1">
+              <RequestInputCard
+                value={requestText}
+                onChange={handleRequestChange}
+                onInsertExample={handleInsertExample}
+                onClear={handleClear}
+                onAnalyze={() => {
+                  void handleAnalyze();
+                }}
+                onRetry={() => {
+                  void handleAnalyze();
+                }}
+                validationError={validationError}
+                analysisError={analysisError}
+                submissionNotice={submissionNotice}
+                isAnalyzing={isAnalyzing}
+                textareaRef={requestTextareaRef}
+              />
             </div>
+            <section data-tour="multi-source-analysis" data-workspace-reveal="left" data-workspace-reveal-order="2" aria-labelledby="multi-source-entry-heading" className="overflow-hidden rounded-2xl border border-[#C9BCA9] bg-[#F8F4EB] p-5 shadow-[0_10px_28px_rgba(34,37,31,0.06)] sm:p-7">
+              <div className="flex flex-col gap-5 lg:flex-row lg:items-start lg:justify-between">
+                <div className="flex min-w-0 gap-4">
+                  <span aria-hidden="true" className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl border border-[#D66A3A]/25 bg-[#FFFCF5] text-[#A54827] shadow-sm sm:h-14 sm:w-14">
+                    <LayersIcon className="h-6 w-6 sm:h-7 sm:w-7" />
+                  </span>
+                  <div className="min-w-0">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <p className="text-xs font-bold uppercase tracking-[0.15em] text-[#8A4B31]">Multi-source analysis</p>
+                      <span className="rounded-full border border-[#D5CFC1] bg-[#FFFCF5] px-2.5 py-1 text-xs font-semibold text-[#4C5148]">2–4 text sources</span>
+                    </div>
+                    <h2 id="multi-source-entry-heading" className="br-editorial-heading mt-1.5 text-2xl text-[#22251F] sm:text-3xl">Analyze Multiple Sources</h2>
+                    <p className="mt-2 max-w-3xl text-sm leading-relaxed text-[#53594F] sm:text-base">Bring together client emails, meeting notes and project documents to identify consistent requirements, missing information and potential conflicts.</p>
+                  </div>
+                </div>
+                <button
+                  type="button"
+                  aria-expanded={isMultiSourceMode}
+                  aria-controls="multi-source-input-panel"
+                  onClick={() => setIsMultiSourceMode((open) => !open)}
+                  className="inline-flex min-h-11 w-full shrink-0 items-center justify-center rounded-xl border border-[#A54827] bg-[#A54827] px-5 py-2.5 text-sm font-semibold text-white shadow-sm transition hover:border-[#813D25] hover:bg-[#813D25] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#A54827] sm:w-auto"
+                >{isMultiSourceMode ? "Hide source inputs" : "Add project sources"}</button>
+              </div>
+              <ul className="mt-5 grid gap-2 border-t border-[#D5CFC1] pt-4 text-sm text-[#3F463B] sm:grid-cols-2 xl:grid-cols-4">
+                <li className="rounded-lg bg-[#FFFCF5]/75 px-3 py-2"><span className="font-semibold">Compare</span> requirements across sources</li>
+                <li className="rounded-lg bg-[#FFFCF5]/75 px-3 py-2"><span className="font-semibold">Identify</span> possible conflicts</li>
+                <li className="rounded-lg bg-[#FFFCF5]/75 px-3 py-2"><span className="font-semibold">Preserve</span> source attribution and evidence</li>
+                <li className="rounded-lg bg-[#FFFCF5]/75 px-3 py-2"><span className="font-semibold">Review</span> every conflict with a person</li>
+              </ul>
+              <p className="mt-3 text-xs leading-relaxed text-[#53594F]">Conflicting instructions stay separate for human review. BriefReady does not choose which source is correct.</p>
+            </section>
             {isMultiSourceMode && (
               <div id="multi-source-input-panel" className="space-y-5">
                 <MultiSourceInput
@@ -671,12 +717,12 @@ export function LiveWorkspace() {
                   onAnalyze={(sources) => { void handleAnalyzeSources(sources); }}
                   isLoading={isAnalyzingSources}
                   error={multiSourceError}
-                  isStale={Boolean(multiSourceResult && analyzedSourceSnapshot !== JSON.stringify(sourceDrafts.map(({ label, text }) => ({ label: label.trim(), text }))))}
+                  isStale={multiSourceAnalysisIsStale}
                 />
                 {multiSourceResult && analyzedSourceSnapshot && (
                   <MultiSourceResults
                     result={multiSourceResult}
-                    isStale={analyzedSourceSnapshot !== JSON.stringify(sourceDrafts.map(({ label, text }) => ({ label: label.trim(), text })))}
+                    isStale={multiSourceAnalysisIsStale}
                   />
                 )}
               </div>
@@ -684,7 +730,7 @@ export function LiveWorkspace() {
           </section>
 
           {/* Live Analysis Results Workspace */}
-          <div ref={analysisContainerRef} className="space-y-4">
+          <div ref={analysisContainerRef} data-workspace-reveal="right" data-workspace-reveal-order="1" className="space-y-4">
             {isAnalysisStale(
               requestText,
               analyzedRequest,
@@ -697,6 +743,24 @@ export function LiveWorkspace() {
                 }}
               />
             )}
+
+            <ProjectReadinessSection
+              analysis={readinessSingleAnalysis}
+              multiSourceAnalysis={readinessMultiSourceAnalysis}
+              questionsData={analysisIsStale ? null : questionsData}
+              isGeneratingQuestions={isGeneratingQuestions}
+              onGenerateQuestions={() => { void handleGenerateQuestions(); }}
+              onNavigateToQuestions={(questionId) => {
+                const target = questionId ? document.getElementById(`answer-${questionId}`) : document.getElementById("clarification-questions-heading");
+                target?.scrollIntoView({ behavior: prefersReducedMotion() ? "auto" : "smooth", block: "center" });
+                if (target instanceof HTMLElement) target.focus({ preventScroll: true });
+              }}
+              onNavigateToFinding={(findingId, sourceId) => {
+                const target = document.getElementById(sourceId ? `multi-finding-${findingId}` : `finding-${findingId}`);
+                target?.scrollIntoView({ behavior: prefersReducedMotion() ? "auto" : "smooth", block: "center" });
+                if (target instanceof HTMLElement) target.focus({ preventScroll: true });
+              }}
+            />
 
             <AnalysisWorkspace
               analysis={analysis}
@@ -737,7 +801,9 @@ export function LiveWorkspace() {
           </div>
 
           {/* Product explanation follows the live workflow. */}
-          <FeatureCards />
+          <div data-workspace-reveal="center" data-workspace-reveal-order="2">
+            <FeatureCards />
+          </div>
         </div>
       </AppShell>
     </>

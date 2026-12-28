@@ -4,11 +4,13 @@ import { afterEach, describe, it } from "node:test";
 import { MultiSourceAnalyzeRequestSchema, MultiSourceAnalyzeResponseSchema } from "@briefready/shared";
 import { createCloudflareAiService } from "../src/ai/cloudflare.service.js";
 import {
+  buildAiMultiSourceRelationshipPairJsonSchema,
   AiRawMultiSourceRelationshipsOutputSchema,
   AiRawMultiSourceSourceOutputSchema,
 } from "../src/ai/ai.schema.js";
 import { guardMultiSourceAnalysis, type SourceExtraction } from "../src/ai/multi-source.guard.js";
 import { extractSourceCandidateClauses } from "../src/ai/coverage.checker.js";
+import { chunkMultiSourceRelationshipPairs, generateMultiSourceRelationshipPairs, RelationshipPairLimitError } from "../src/ai/multi-source.relationships.js";
 import { createApp } from "../src/app.js";
 
 const twoSources = [
@@ -73,6 +75,38 @@ function classifyPromptClauses(
   return { clauses: clausesFromPrompt(messages).map((clause) => ({ clauseId: clause.clauseId, ...classify(clause) })) };
 }
 
+type RelationshipClassification = "conflict" | "consistent" | "no_relationship" | "needs_review";
+
+function relationshipPairsFromPrompt(messages: Array<{ role: string; content: string }>) {
+  const userMessage = messages[1]?.content ?? "";
+  const jsonStart = userMessage.indexOf("{");
+  return (JSON.parse(userMessage.slice(jsonStart)) as {
+    pairs: Array<{ pairId: string; findingIds: [string, string] }>;
+  }).pairs;
+}
+
+function classifyPromptPairs(
+  messages: Array<{ role: string; content: string }>,
+  requested: Array<{ findingIds: [string, string]; classification: Exclude<RelationshipClassification, "no_relationship">; explanation: string }> = [],
+) {
+  const keyFor = (ids: readonly string[]) => [...ids].sort().join("|");
+  const requestedByPair = new Map(requested.map((item) => [keyFor(item.findingIds), item]));
+  return {
+    classifications: relationshipPairsFromPrompt(messages).map((pair) => {
+      const selected = requestedByPair.get(keyFor(pair.findingIds));
+      return {
+        pairId: pair.pairId,
+        classification: selected?.classification ?? "no_relationship",
+        explanation: selected?.explanation ?? "",
+      };
+    }),
+  };
+}
+
+function allPairsUnrelated(messages: Array<{ role: string; content: string }>) {
+  return classifyPromptPairs(messages);
+}
+
 function allNotRequirements(messages: Array<{ role: string; content: string }>) {
   return classifyPromptClauses(messages, () => ({ classification: "not_requirement", findings: [] }));
 }
@@ -106,6 +140,32 @@ function responseForSources(
 }
 
 describe("multi-source contracts, context checks, and source identity", () => {
+  it("generates each cross-source unordered pair once and chunks pairs deterministically", () => {
+    const findings = [
+      ...Array.from({ length: 5 }, (_, index) => ({
+        id: `left-${index + 1}`, sourceId: "source-1", title: "left", description: "left",
+        proposedClassification: "confirmed", evidence: "left", evidenceStatus: "partial_context", evidenceContext: "left context",
+      })),
+      ...Array.from({ length: 4 }, (_, index) => ({
+        id: `right-${index + 1}`, sourceId: "source-2", title: "right", description: "right",
+        proposedClassification: "confirmed", evidence: "right", evidenceStatus: "partial_context", evidenceContext: "right context",
+      })),
+    ];
+    const pairs = generateMultiSourceRelationshipPairs(findings);
+    assert.equal(pairs.length, 20);
+    assert.deepEqual(pairs.map((pair) => pair.pairId), Array.from({ length: 20 }, (_, index) => `pair-${String(index + 1).padStart(3, "0")}`));
+    assert.equal(new Set(pairs.map((pair) => [...pair.findingIds].sort().join("|"))).size, 20);
+    assert.ok(pairs.every((pair) => pair.findings[0].sourceId !== pair.findings[1].sourceId));
+    assert.deepEqual(chunkMultiSourceRelationshipPairs(pairs).map((batch) => batch.length), [12, 8]);
+    assert.throws(() => generateMultiSourceRelationshipPairs(findings, 19), RelationshipPairLimitError);
+    const jsonSchema = buildAiMultiSourceRelationshipPairJsonSchema(["pair-001", "pair-002"]) as {
+      properties: { classifications: { minItems: number; maxItems: number; items: { properties: { pairId: { enum: string[] } } } } };
+    };
+    assert.equal(jsonSchema.properties.classifications.minItems, 2);
+    assert.equal(jsonSchema.properties.classifications.maxItems, 2);
+    assert.deepEqual(jsonSchema.properties.classifications.items.properties.pairId.enum, ["pair-001", "pair-002"]);
+  });
+
   it("splits newline, bullet, numbered, semicolon, Unicode punctuation, and independent conjunction statements", () => {
     const input = [
       "Users can register.\nAdd a contact form.",
@@ -513,8 +573,10 @@ describe("POST /api/analyze/sources", () => {
     const ai = makeService(async (_url, init) => {
       const payload = JSON.parse(String(init?.body)) as typeof requests[number];
       requests.push(payload);
-      if (payload.messages[0]?.content.includes("comparing project assertions")) {
-        return modelResponse({ relationships: [{ kind: "consistent", findingIds: ["finding-1", "finding-2"], explanation: "Both sources state the same timing." }] });
+      if (payload.messages[0]?.content.includes("Compare project assertions")) {
+        return modelResponse(classifyPromptPairs(payload.messages, [
+          { findingIds: ["finding-1", "finding-2"], classification: "consistent", explanation: "Both sources state the same timing." },
+        ]));
       }
       assert.doesNotMatch(payload.messages[0]?.content ?? "", /source-[12]/);
       return modelResponse(classifyPromptClauses(payload.messages, (clause) => clause.text.includes("Launch in four weeks")
@@ -551,8 +613,8 @@ describe("POST /api/analyze/sources", () => {
     const ai = makeService(async (_url, init) => {
       const payload = JSON.parse(String(init?.body)) as typeof requests[number];
       requests.push(payload);
-      if (payload.messages[0]?.content.includes("comparing project assertions")) {
-        return modelResponse({ relationships: [] });
+      if (payload.messages[0]?.content.includes("Compare project assertions")) {
+        return modelResponse(allPairsUnrelated(payload.messages));
       }
       return modelResponse(allNotRequirements(payload.messages));
     });
@@ -562,7 +624,7 @@ describe("POST /api/analyze/sources", () => {
       { label: "Second", text: "Second requirement. Another second requirement." },
     ]);
     assert.equal(response.status, 200);
-    const extractionRequests = requests.filter((payload) => !payload.messages[0]?.content.includes("comparing project assertions"));
+    const extractionRequests = requests.filter((payload) => !payload.messages[0]?.content.includes("Compare project assertions"));
     assert.equal(extractionRequests.length, 2);
     for (const [index, payload] of extractionRequests.entries()) {
       const expectedSourceId = `source-${index + 1}`;
@@ -583,12 +645,12 @@ describe("POST /api/analyze/sources", () => {
     const ai = makeService(async (_url, init) => {
       const payload = JSON.parse(String(init?.body)) as typeof requests[number];
       requests.push(payload);
-      if (payload.messages[0]?.content.includes("comparing project assertions")) {
-        return modelResponse({ relationships: [
-          { kind: "conflict", findingIds: ["finding-1", "finding-4"], explanation: "One source excludes online payments while the other requires them." },
-          { kind: "consistent", findingIds: ["finding-2", "finding-5"], explanation: "Both sources request user registration." },
-          { kind: "consistent", findingIds: ["finding-3", "finding-6"], explanation: "Both sources request mobile-friendly design." },
-        ] });
+      if (payload.messages[0]?.content.includes("Compare project assertions")) {
+        return modelResponse(classifyPromptPairs(payload.messages, [
+          { findingIds: ["finding-1", "finding-4"], classification: "conflict", explanation: "One source excludes online payments while the other requires them." },
+          { findingIds: ["finding-2", "finding-5"], classification: "consistent", explanation: "Both sources request user registration." },
+          { findingIds: ["finding-3", "finding-6"], classification: "consistent", explanation: "Both sources request mobile-friendly design." },
+        ]));
       }
       return modelResponse(classifyPromptClauses(payload.messages, (clause) => {
         const text = clause.text;
@@ -626,21 +688,141 @@ describe("POST /api/analyze/sources", () => {
       { kind: "consistent", findingIds: ["finding-2", "finding-5"], requiresHumanReview: true },
       { kind: "consistent", findingIds: ["finding-3", "finding-6"], requiresHumanReview: true },
     ]);
-    const relationshipPayload = requests.find((payload) => payload.messages[0]?.content.includes("comparing project assertions"));
+    const relationshipPayload = requests.find((payload) => payload.messages[0]?.content.includes("Compare project assertions"));
     assert.ok(relationshipPayload);
     const relationshipMessage = relationshipPayload.messages[1]?.content ?? "";
     const supplied = JSON.parse(relationshipMessage.slice(relationshipMessage.indexOf("{"))) as {
-      sources: Array<{ sourceId: string }>;
-      findings: Array<{ id: string; sourceId: string; evidence: string | null; evidenceStatus: string; evidenceContext: string | null }>;
+      pairs: Array<{ pairId: string; findingIds: string[]; findings: Array<{ id: string; sourceId: string; evidence: string | null; evidenceStatus: string; evidenceContext: string | null }> }>;
     };
-    assert.deepEqual(supplied.sources.map((source) => source.sourceId), ["source-1", "source-2"]);
-    assert.deepEqual(supplied.findings.map(({ id, sourceId }) => ({ id, sourceId })), body.findings.map(({ id, sourceId }) => ({ id, sourceId })));
-    assert.ok(supplied.findings.every((finding) => finding.evidence && finding.evidenceStatus === "context_matched" && finding.evidenceContext));
-    assert.match(relationshipPayload.messages[0]?.content ?? "", /explicitly prohibits or excludes that same capability/);
-    assert.match(relationshipPayload.messages[0]?.content ?? "", /Similar wording or shared keywords alone do not prove equivalent meaning/);
-    assert.deepEqual(info.filter((message) => message.includes("event=relationship_stage")), [
-      "[ai] event=relationship_stage outcome=completed validRelationshipCount=3",
+    assert.equal(supplied.pairs.length, 9);
+    assert.ok(supplied.pairs.every((pair) => pair.findings.length === 2 && pair.findings[0]?.sourceId !== pair.findings[1]?.sourceId));
+    assert.deepEqual(new Set(supplied.pairs.flatMap((pair) => pair.findingIds)), new Set(body.findings.map(({ id }) => id)));
+    assert.ok(supplied.pairs.flatMap((pair) => pair.findings).every((finding) => finding.evidence && finding.evidenceStatus === "context_matched" && finding.evidenceContext));
+    assert.match(relationshipPayload.messages[0]?.content ?? "", /explicitly prohibited or excluded by another in the same scope/);
+    assert.match(relationshipPayload.messages[0]?.content ?? "", /Similar words or shared topics alone do not establish consistency/);
+    const relationshipLogs = info.filter((message) => message.includes("event=relationship_stage"));
+    assert.equal(relationshipLogs.length, 2);
+    assert.match(relationshipLogs[0] ?? "", /outcome=started findingCount=6 pairCount=9 batchCount=1/);
+    assert.match(relationshipLogs[1] ?? "", /outcome=completed pairCount=9 parsedClassificationCount=9 parsedRelationshipCount=3 validRelationshipCount=3/);
+    const batchLog = info.find((message) => message.includes("event=relationship_batch"));
+    assert.match(batchLog ?? "", /pairCount=9 parsedClassificationCount=9 requestId=[a-f\d-]+ providerHttpStatus=200 providerSuccess=true errorsEmpty=true responsePath=result\.response responseType=string/);
+    assert.doesNotMatch(info.join(" "), /Online payment|Users can register|Meeting notes|The site must be mobile-friendly/);
+  });
+
+  it("compares all 20 pairs from five and four partial-context findings and returns conflict plus compatible suggestions", async () => {
+    const requests: Array<{ messages: Array<{ role: string; content: string }> }> = [];
+    const info: string[] = [];
+    const originalInfo = console.info;
+    const sourceTexts = [
+      "The website must include user registration and a contact form. Online payment functionality must NOT be included. The website should be mobile-friendly. Users should be able to reset their passwords.",
+      "The website must include online payment functionality. User registration is required. The website should be mobile-friendly. The admin should be able to manage registered users.",
+    ];
+    const ai = makeService(async (_url, init) => {
+      const payload = JSON.parse(String(init?.body)) as typeof requests[number];
+      requests.push(payload);
+      if (payload.messages[0]?.content.includes("Compare project assertions")) {
+        return new Response(JSON.stringify({
+          success: true,
+          errors: [],
+          messages: [],
+          result: {
+            response: JSON.stringify(classifyPromptPairs(payload.messages, [
+              { findingIds: ["finding-3", "finding-6"], classification: "conflict", explanation: "One source excludes online payment while the other requires it." },
+              { findingIds: ["finding-1", "finding-7"], classification: "consistent", explanation: "Both sources require user registration." },
+              { findingIds: ["finding-4", "finding-8"], classification: "consistent", explanation: "Both sources request a mobile-friendly website." },
+            ])),
+            usage: { prompt_tokens: 700, completion_tokens: 94, total_tokens: 794 },
+            choices: [{ finish_reason: "stop" }],
+          },
+        }), { status: 200 });
+      }
+      return modelResponse(classifyPromptClauses(payload.messages, (clause) => {
+        const text = clause.text;
+        if (text.includes("user registration") && text.includes("contact form")) {
+          return { classification: "requirement", findings: [
+            rawFinding("user registration", { title: "User registration", description: "The website should provide user registration." }),
+            rawFinding("a contact form", { title: "Contact form", description: "The website should provide a contact form." }),
+          ] };
+        }
+        if (text.includes("payment functionality") || text.includes("online payment functionality")) {
+          const isExclusion = /NOT be included/i.test(text);
+          return { classification: "requirement", findings: [rawFinding(isExclusion ? "payment functionality must NOT be included" : "include online payment functionality", { title: isExclusion ? "Payment exclusion" : "Payment inclusion", description: isExclusion ? "Online payment functionality is excluded." : "Online payment functionality is required." })] };
+        }
+        if (text.includes("mobile-friendly")) {
+          return { classification: "requirement", findings: [rawFinding("mobile-friendly", { title: "Mobile-friendly design", description: "The website should work well on mobile devices." })] };
+        }
+        if (text.includes("reset their passwords")) {
+          return { classification: "requirement", findings: [rawFinding("reset their passwords", { title: "Password reset", description: "Users should be able to reset their passwords." })] };
+        }
+        if (/User registration is required/i.test(text)) {
+          return { classification: "requirement", findings: [rawFinding("User registration", { title: "User registration", description: "Users can register." })] };
+        }
+        if (text.includes("manage registered users")) {
+          return { classification: "requirement", findings: [rawFinding("manage registered users", { title: "Admin user management", description: "An admin can manage registered users." })] };
+        }
+        return { classification: "not_requirement", findings: [] };
+      }));
+    });
+    const url = startServer(ai);
+    console.info = (...args: unknown[]) => { info.push(args.map(String).join(" ")); };
+    let response: Response;
+    try {
+      response = await request(url, [
+        { label: "Client email", text: sourceTexts[0]! },
+        { label: "Meeting notes", text: sourceTexts[1]! },
+      ]);
+    } finally {
+      console.info = originalInfo;
+    }
+
+    assert.equal(response.status, 200);
+    const body = await response.json() as {
+      findings: Array<{ id: string; sourceId: string; evidenceStatus: string; requiresHumanReview: boolean }>;
+      relationships: Array<{ kind: string; findingIds: string[]; requiresHumanReview: boolean }>;
+    };
+    assert.equal(body.findings.length, 9);
+    assert.deepEqual(body.findings.map((finding) => finding.sourceId), ["source-1", "source-1", "source-1", "source-1", "source-1", "source-2", "source-2", "source-2", "source-2"]);
+    assert.ok(body.findings.every((finding) => finding.evidenceStatus === "partial_context"));
+    assert.ok(body.findings.every((finding) => finding.requiresHumanReview));
+
+    const relationshipPayload = requests.find((payload) => payload.messages[0]?.content.includes("Compare project assertions"));
+    assert.ok(relationshipPayload, "the relationship stage should run when both sources have findings");
+    const relationshipMessage = relationshipPayload.messages[1]?.content ?? "";
+    const supplied = JSON.parse(relationshipMessage.slice(relationshipMessage.indexOf("{"))) as {
+      pairs: Array<{ pairId: string; findingIds: string[]; findings: Array<{ id: string; sourceId: string; evidenceStatus: string }> }>;
+    };
+    const relationshipPayloads = requests.filter((payload) => payload.messages[0]?.content.includes("Compare project assertions"));
+    assert.equal(relationshipPayloads.length, 2);
+    const allPairs = relationshipPayloads.flatMap((payload) => {
+      const message = payload.messages[1]?.content ?? "";
+      return (JSON.parse(message.slice(message.indexOf("{"))) as { pairs: typeof supplied.pairs }).pairs;
+    });
+    assert.equal(supplied.pairs.length, 12);
+    assert.equal(allPairs.length, 20);
+    const submittedFindings = new Map(allPairs.flatMap((pair) => pair.findings).map((finding) => [finding.id, finding]));
+    assert.equal(submittedFindings.size, 9);
+    assert.deepEqual([...submittedFindings.values()].map((finding) => finding.evidenceStatus), new Array(9).fill("partial_context"));
+    assert.equal(new Set(allPairs.map((pair) => [...pair.findingIds].sort().join("|"))).size, 20);
+    assert.ok(allPairs.every((pair) => pair.findings[0]?.sourceId !== pair.findings[1]?.sourceId));
+
+    assert.deepEqual(body.relationships.map(({ kind, findingIds, requiresHumanReview }) => ({ kind, findingIds, requiresHumanReview })), [
+      { kind: "consistent", findingIds: ["finding-1", "finding-7"], requiresHumanReview: true },
+      { kind: "conflict", findingIds: ["finding-3", "finding-6"], requiresHumanReview: true },
+      { kind: "consistent", findingIds: ["finding-4", "finding-8"], requiresHumanReview: true },
     ]);
+    assert.doesNotMatch(JSON.stringify(body.relationships), /resolved|winner|selectedSource/i);
+    assert.match(relationshipPayload.messages[0]?.content ?? "", /partial_context means the quote is an exact verified substring within the supplied context and remains eligible for comparison/);
+    assert.match(relationshipPayload.messages[0]?.content ?? "", /do not discard a clearly supported relationship only because status is partial_context/);
+
+    const relationshipLogs = info.filter((message) => message.includes("event=relationship_stage"));
+    assert.equal(relationshipLogs.length, 2);
+    assert.match(relationshipLogs[0] ?? "", /outcome=started findingCount=9 pairCount=20 batchCount=2/);
+    assert.match(relationshipLogs[1] ?? "", /outcome=completed pairCount=20 parsedClassificationCount=20 parsedRelationshipCount=3 validRelationshipCount=3/);
+    const batchLogs = info.filter((message) => message.includes("event=relationship_batch"));
+    assert.equal(batchLogs.length, 2);
+    assert.match(batchLogs[0] ?? "", /batchIndex=1 batchCount=2 pairCount=12 parsedClassificationCount=12 .*completionTokens=94 .*completionMetadata=stop/);
+    assert.match(batchLogs[1] ?? "", /batchIndex=2 batchCount=2 pairCount=8 parsedClassificationCount=8/);
+    for (const sourceText of sourceTexts) assert.ok(!info.join(" ").includes(sourceText));
   });
 
   it("accepts an empty relationship array and records a completed zero-result stage", async () => {
@@ -648,8 +830,8 @@ describe("POST /api/analyze/sources", () => {
     const originalInfo = console.info;
     const ai = makeService(async (_url, init) => {
       const payload = JSON.parse(String(init?.body)) as { messages: Array<{ role: string; content: string }> };
-      return payload.messages[0]?.content.includes("comparing project assertions")
-        ? modelResponse({ relationships: [] })
+      return payload.messages[0]?.content.includes("Compare project assertions")
+        ? modelResponse(allPairsUnrelated(payload.messages))
         : modelResponse(everyClauseIsARequirement(payload.messages));
     });
     const url = startServer(ai);
@@ -662,9 +844,11 @@ describe("POST /api/analyze/sources", () => {
     }
     assert.equal(response.status, 200);
     assert.deepEqual((await response.json() as { relationships: unknown[] }).relationships, []);
-    assert.deepEqual(info.filter((message) => message.includes("event=relationship_stage")), [
-      "[ai] event=relationship_stage outcome=completed validRelationshipCount=0",
-    ]);
+    const relationshipLogs = info.filter((message) => message.includes("event=relationship_stage"));
+    assert.equal(relationshipLogs.length, 2);
+    assert.match(relationshipLogs[0] ?? "", /outcome=started findingCount=2/);
+    assert.match(relationshipLogs[1] ?? "", /outcome=completed pairCount=1 parsedClassificationCount=1 parsedRelationshipCount=0 validRelationshipCount=0/);
+    assert.match(info.find((message) => message.includes("event=relationship_batch")) ?? "", /requestId=[a-f\d-]+ providerHttpStatus=200 providerSuccess=true errorsEmpty=true responsePath=result\.response responseType=string/);
   });
 
   it("records a skipped relationship stage when findings exist in only one source", async () => {
@@ -673,9 +857,9 @@ describe("POST /api/analyze/sources", () => {
     let relationshipCalls = 0;
     const ai = makeService(async (_url, init) => {
       const payload = JSON.parse(String(init?.body)) as { messages: Array<{ role: string; content: string }> };
-      if (payload.messages[0]?.content.includes("comparing project assertions")) {
+      if (payload.messages[0]?.content.includes("Compare project assertions")) {
         relationshipCalls++;
-        return modelResponse({ relationships: [] });
+        return modelResponse(allPairsUnrelated(payload.messages));
       }
       return modelResponse(classifyPromptClauses(payload.messages, (clause) => clause.clauseId.startsWith("source-1-")
         ? { classification: "requirement", findings: [rawFinding(clause.text)] }
@@ -696,6 +880,56 @@ describe("POST /api/analyze/sources", () => {
     ]);
   });
 
+  it("rejects unknown and duplicate pair classifications with a sanitized response", async () => {
+    for (const mode of ["unknown", "duplicate"] as const) {
+      let relationshipCalls = 0;
+      const ai = makeService(async (_url, init) => {
+        const payload = JSON.parse(String(init?.body)) as { messages: Array<{ role: string; content: string }> };
+        if (!payload.messages[0]?.content.includes("Compare project assertions")) {
+          return modelResponse(everyClauseIsARequirement(payload.messages));
+        }
+        relationshipCalls += 1;
+        const pairs = relationshipPairsFromPrompt(payload.messages);
+        const pairId = pairs[0]?.pairId ?? "pair-none";
+        return modelResponse({ classifications: mode === "unknown"
+          ? [{ pairId: "pair-unknown", classification: "conflict", explanation: "bad id" }]
+          : [
+              { pairId, classification: "consistent", explanation: "first" },
+              { pairId, classification: "conflict", explanation: "duplicate" },
+            ] });
+      });
+      const response = await request(startServer(ai));
+      assert.equal(response.status, 502);
+      assert.deepEqual(await response.json(), {
+        error: "AI model output failed relationship pair validation.",
+        code: "AI_INVALID_RESPONSE",
+      });
+      assert.equal(relationshipCalls, 1);
+    }
+  });
+
+  it("does not return partial relationships when a later pair batch is incomplete", async () => {
+    let relationshipCalls = 0;
+    const ai = makeService(async (_url, init) => {
+      const payload = JSON.parse(String(init?.body)) as { messages: Array<{ role: string; content: string }> };
+      if (!payload.messages[0]?.content.includes("Compare project assertions")) {
+        return modelResponse(everyClauseIsARequirement(payload.messages));
+      }
+      relationshipCalls += 1;
+      const pairs = relationshipPairsFromPrompt(payload.messages);
+      return modelResponse(relationshipCalls === 1
+        ? allPairsUnrelated(payload.messages)
+        : { classifications: pairs.slice(0, 1).map((pair) => ({ pairId: pair.pairId, classification: "no_relationship", explanation: "" })) });
+    });
+    const response = await request(startServer(ai), [
+      { label: "First", text: "One. Two." },
+      { label: "Second", text: "One. Two. Three. Four. Five. Six. Seven." },
+    ]);
+    assert.equal(response.status, 502);
+    assert.equal((await response.json() as { code: string }).code, "AI_INVALID_RESPONSE");
+    assert.equal(relationshipCalls, 2);
+  });
+
   it("rejects duplicate and whitespace-normalized duplicate classifications with sanitized source telemetry before relationships", async () => {
     const modes = ["duplicate", "trimmed_duplicate"] as const;
     for (const mode of modes) {
@@ -708,9 +942,9 @@ describe("POST /api/analyze/sources", () => {
       let relationshipCalls = 0;
       const ai = makeService(async (_url, init) => {
         const payload = JSON.parse(String(init?.body)) as { messages: Array<{ role: string; content: string }> };
-        if (payload.messages[0]?.content.includes("comparing project assertions")) {
+        if (payload.messages[0]?.content.includes("Compare project assertions")) {
           relationshipCalls++;
-          return modelResponse({ relationships: [] });
+          return modelResponse(allPairsUnrelated(payload.messages));
         }
         const clauses = clausesFromPrompt(payload.messages);
         if (clauses[0]?.clauseId.startsWith("source-2-")) {
@@ -763,9 +997,9 @@ describe("POST /api/analyze/sources", () => {
       let relationshipCalls = 0;
       const ai = makeService(async (_url, init) => {
         const payload = JSON.parse(String(init?.body)) as { messages: Array<{ role: string; content: string }> };
-        if (payload.messages[0]?.content.includes("comparing project assertions")) {
+        if (payload.messages[0]?.content.includes("Compare project assertions")) {
           relationshipCalls++;
-          return modelResponse({ relationships: [] });
+          return modelResponse(allPairsUnrelated(payload.messages));
         }
         const clauses = clausesFromPrompt(payload.messages);
         if (clauses[0]?.clauseId.startsWith("source-1-")) {
@@ -801,7 +1035,7 @@ describe("POST /api/analyze/sources", () => {
     const ai = makeService(async (_url, init) => {
       const payload = JSON.parse(String(init?.body)) as typeof requests[number];
       requests.push(payload);
-      if (payload.messages[0]?.content.includes("comparing project assertions")) return modelResponse({ relationships: [] });
+      if (payload.messages[0]?.content.includes("Compare project assertions")) return modelResponse(allPairsUnrelated(payload.messages));
       return modelResponse(classifyPromptClauses(payload.messages, (clause) => {
         const text = clause.text;
         if (text.includes("Users can register")) return { classification: "requirement", findings: [rawFinding("register for an account", { title: "Account registration", description: text })] };
@@ -931,7 +1165,7 @@ describe("POST /api/analyze/sources", () => {
     const badRelationshipUrl = startServer(makeService(async (_url, init) => {
       const payload = JSON.parse(String(init?.body)) as typeof calls[number];
       calls.push(payload);
-      if (payload.messages[0]?.content.includes("comparing project assertions")) {
+      if (payload.messages[0]?.content.includes("Compare project assertions")) {
         return modelResponse({ relationships: [
           { kind: "consistent", findingIds: ["finding-1", "finding-2"], explanation: "first" },
           { kind: "conflict", findingIds: ["finding-2", "finding-1"], explanation: "contradictory" },
@@ -959,8 +1193,8 @@ describe("POST /api/analyze/sources", () => {
 
     const rateUrl = startServer(makeService(async (_url, init) => {
       const payload = JSON.parse(String(init?.body)) as { messages: Array<{ role: string; content: string }> };
-      return payload.messages[0]?.content.includes("comparing project assertions")
-        ? modelResponse({ relationships: [] })
+      return payload.messages[0]?.content.includes("Compare project assertions")
+        ? modelResponse(allPairsUnrelated(payload.messages))
         : modelResponse(everyClauseIsARequirement(payload.messages));
     }), { windowMs: 60000, maxRequests: 1 });
     assert.equal((await request(rateUrl)).status, 200);

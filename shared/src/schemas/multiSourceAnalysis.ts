@@ -12,7 +12,7 @@ export const MAX_AGGREGATE_SOURCE_TEXT_LENGTH = 20_000;
 export const MAX_MULTI_SOURCE_FINDINGS = 32;
 // A single source may use the full aggregate allowance; the server enforces the aggregate limit.
 export const MAX_MULTI_SOURCE_FINDINGS_PER_SOURCE = MAX_MULTI_SOURCE_FINDINGS;
-export const MAX_MULTI_SOURCE_RELATIONSHIPS = 32;
+export const MAX_MULTI_SOURCE_RELATIONSHIPS = 64;
 
 export const SourceInputSchema = z.object({
   label: z.string().trim().min(1).max(MAX_SOURCE_LABEL_LENGTH),
@@ -96,7 +96,7 @@ export const MultiSourceClauseResultSchema = z.object({
 export type MultiSourceClauseResult = z.infer<typeof MultiSourceClauseResultSchema>;
 
 export const MultiSourceRelationshipSchema = z.object({
-  kind: z.enum(["consistent", "conflict"]),
+  kind: z.enum(["consistent", "conflict", "needs_review"]),
   findingIds: z.array(z.string().trim().min(1).max(100)).length(2),
   explanation: z.string().trim().min(1).max(1000),
   requiresHumanReview: z.literal(true),

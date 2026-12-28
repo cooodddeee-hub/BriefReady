@@ -92,6 +92,7 @@ export function RequestInputCard({
           id="client-request-textarea"
           rows={6}
           value={value}
+          data-tour="request-input"
           onChange={(e) => onChange(e.target.value)}
           disabled={isAnalyzing}
           placeholder="e.g., Hi, we need a clean web portal where our customers can sign up, upload their documents, and track order progress. Needs to look modern and launch next month—let us know what you think."
@@ -142,6 +143,7 @@ export function RequestInputCard({
           <button
             type="button"
             onClick={onAnalyze}
+            data-tour="analyze-action"
             disabled={isAnalyzing}
             className="br-primary-button inline-flex min-h-11 items-center gap-2 rounded-xl px-5 py-2.5 text-sm font-semibold focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#A54827] disabled:cursor-not-allowed disabled:opacity-60 cursor-pointer"
           >

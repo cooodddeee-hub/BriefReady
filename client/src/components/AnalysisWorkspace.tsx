@@ -55,9 +55,11 @@ interface AnalysisWorkspaceProps {
 function QuotedRequirementCard({
   item,
   accent,
+  evidenceTourTarget,
 }: {
   item: ConfirmedRequirement | UnclearRequirement;
   accent: "confirmed" | "unclear";
+  evidenceTourTarget?: boolean;
 }) {
   const cardBorder =
     accent === "confirmed"
@@ -68,6 +70,8 @@ function QuotedRequirementCard({
 
   return (
     <article
+      id={`finding-${item.id}`}
+      tabIndex={-1}
       className={`brief-card-3d rounded-xl border ${cardBorder} bg-[#FFFCF5]/90 p-4 space-y-2.5`}
     >
       <div className="flex flex-wrap items-start justify-between gap-2">
@@ -80,6 +84,7 @@ function QuotedRequirementCard({
       </p>
 
       <blockquote
+        data-tour={evidenceTourTarget ? "evidence-quote" : undefined}
         className={`border-l-2 ${quoteBorder} bg-[#FFFCF5]/85 px-3 py-2 text-xs italic text-[#4C5148] rounded-r-lg`}
       >
         &ldquo;{item.evidence}&rdquo;
@@ -99,7 +104,7 @@ function QuotedRequirementCard({
 
 function MissingRequirementCard({ item }: { item: MissingRequirement }) {
   return (
-    <article className="brief-card-3d rounded-xl border border-[#CB8B7C] bg-[#FFFCF5]/90 p-4 space-y-2.5 hover:border-[#A96356]">
+    <article id={`finding-${item.id}`} tabIndex={-1} className="brief-card-3d rounded-xl border border-[#CB8B7C] bg-[#FFFCF5]/90 p-4 space-y-2.5 hover:border-[#A96356]">
       <div className="flex flex-wrap items-start justify-between gap-2">
         <h4 className="text-sm font-semibold text-[#22251F]">{item.title}</h4>
         <PriorityBadge priority={item.priority} />
@@ -130,7 +135,7 @@ function UnverifiedReviewCard({ item }: { item: UnverifiedRequirement }) {
       : "Flagged for human review: the quoted text could not be matched verbatim in the original request, so this finding was excluded from verified requirements.";
 
   return (
-    <article className="rounded-xl border border-[#D99B78] bg-[#FFFCF5]/95 p-4 space-y-2.5">
+    <article id={`finding-${item.id}`} tabIndex={-1} className="rounded-xl border border-[#D99B78] bg-[#FFFCF5]/95 p-4 space-y-2.5">
       <div className="flex flex-wrap items-start justify-between gap-2">
         <div className="space-y-1">
           <h4 className="text-sm font-semibold text-[#22251F]">{item.title}</h4>
@@ -243,7 +248,7 @@ export function AnalysisWorkspace({
 
       {/* Evidence Verification & Coverage Summary */}
       {analysis && (
-        <div className="grid gap-4 lg:grid-cols-2">
+      <div className="grid gap-4 lg:grid-cols-2">
           {/* Evidence Verification Panel */}
           <section
             aria-labelledby="evidence-verification-heading"
@@ -413,10 +418,14 @@ export function AnalysisWorkspace({
       )}
 
       {/* Requirement Classifications */}
-      <div className="grid gap-4 lg:grid-cols-3">
+      <div
+        className="grid gap-4 lg:grid-cols-3"
+        data-tour={analysis ? "requirement-categories" : undefined}
+      >
         {/* Confirmed Requirements */}
         <section
           aria-labelledby="confirmed-requirements-heading"
+          data-tour="confirmed-requirements"
           className="brief-surface flex flex-col rounded-2xl p-5"
         >
           <div className="flex items-center justify-between gap-2">
@@ -439,11 +448,12 @@ export function AnalysisWorkspace({
           <div className="mt-4 flex-1 space-y-3">
             {analysis ? (
               analysis.confirmed.length > 0 ? (
-                analysis.confirmed.map((item) => (
+                analysis.confirmed.map((item, index) => (
                   <QuotedRequirementCard
                     key={item.id}
                     item={item}
                     accent="confirmed"
+                    evidenceTourTarget={index === 0}
                   />
                 ))
               ) : (
@@ -468,6 +478,7 @@ export function AnalysisWorkspace({
         {/* Unclear Requirements */}
         <section
           aria-labelledby="unclear-requirements-heading"
+          data-tour={analysis ? "unclear-requirements" : undefined}
           className="brief-surface flex flex-col rounded-2xl p-5"
         >
           <div className="flex items-center justify-between gap-2">
@@ -519,6 +530,7 @@ export function AnalysisWorkspace({
         {/* Missing Requirements */}
         <section
           aria-labelledby="missing-requirements-heading"
+          data-tour={analysis ? "missing-requirements" : undefined}
           className="brief-surface flex flex-col rounded-2xl p-5"
         >
           <div className="flex items-center justify-between gap-2">

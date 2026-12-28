@@ -323,7 +323,7 @@ describe("ClarificationQuestionsSection", () => {
 });
 
 describe("IntroSplash & FeatureCards", () => {
-  it("renders CodeAstra India 2026 splash content safely when forceVisible is set and defaults hidden in Node SSR", () => {
+  it("renders BriefReady product content safely when forceVisible is set and defaults hidden in Node SSR", () => {
     assert.equal(readIntroSeen(), true);
     assert.equal(INTRO_STORAGE_KEY, "briefready_intro_seen_v1");
 
@@ -333,8 +333,7 @@ describe("IntroSplash & FeatureCards", () => {
     const visibleHtml = renderToStaticMarkup(
       createElement(IntroSplash, { forceVisible: true }),
     );
-    assert.match(visibleHtml, /Welcome to CodeAstra India 2026/);
-    assert.match(visibleHtml, /Team S8UL/);
+    assert.match(visibleHtml, /Evidence-backed project planning/);
     assert.match(visibleHtml, /BriefReady/);
     assert.match(
       visibleHtml,

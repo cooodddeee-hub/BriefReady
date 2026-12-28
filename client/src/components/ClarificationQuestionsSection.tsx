@@ -83,6 +83,7 @@ export function ClarificationQuestionsSection({
   return (
     <section
       aria-labelledby="clarification-questions-heading"
+      data-tour="clarification-questions"
       className="brief-surface flex flex-col rounded-2xl p-5 sm:p-6"
       aria-busy={isGenerating}
     >
@@ -92,6 +93,7 @@ export function ClarificationQuestionsSection({
             <MessageSquareIcon className="h-4 w-4 text-[#B8C5A2]" />
             <h3
               id="clarification-questions-heading"
+              tabIndex={-1}
               className="br-editorial-heading text-lg text-[#22251F]"
             >
               Clarification Questions
@@ -198,7 +200,7 @@ export function ClarificationQuestionsSection({
           </div>
         ) : (
           <div className="space-y-3">
-            {questions.map((item) => {
+            {questions.map((item, questionIndex) => {
               const relatedTitle = item.relatedRequirementId
                 ? requirementTitles.get(item.relatedRequirementId)
                 : undefined;
@@ -260,7 +262,10 @@ export function ClarificationQuestionsSection({
                     const isResolving = resolvingQuestionIds.includes(item.id);
                     const draft = answerDrafts[item.id] ?? (savedMatches ? saved.answer : "");
                     return (
-                      <div className="space-y-3 border-t border-[#D5CFC1] pt-4">
+                      <div
+                        className="space-y-3 border-t border-[#D5CFC1] pt-4"
+                        data-tour={questionIndex === 0 ? "requirement-resolution" : undefined}
+                      >
                         {savedMatches && (
                           <div className="rounded-lg border border-[#B8C5A2] bg-[#EDF0E8] p-3 text-sm text-[#35402F]">
                             <p className="font-semibold">User-provided answer</p>

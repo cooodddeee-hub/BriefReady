@@ -21,6 +21,7 @@ import {
   type ClarificationCategory,
   type QuestionResolutionAiResult,
 } from "@briefready/shared";
+import { MULTI_SOURCE_RELATIONSHIP_BATCH_SIZE } from "./multi-source.relationships.js";
 import { AiServiceError } from "./ai.types.js";
 import { MAX_SOURCE_CANDIDATE_CLAUSES } from "./coverage.checker.js";
 
@@ -73,26 +74,28 @@ export function buildAiMultiSourceSourceJsonSchema(clauseIds: string[]): Record<
   };
 }
 
-export const AI_MULTI_SOURCE_RELATIONSHIPS_JSON_SCHEMA: Record<string, unknown> = {
-  type: "object",
-  properties: {
-    relationships: {
-      type: "array", maxItems: MAX_MULTI_SOURCE_RELATIONSHIPS,
-      items: {
-        type: "object",
-        properties: {
-          kind: { type: "string", enum: ["consistent", "conflict"] },
-          findingIds: { type: "array", minItems: 2, maxItems: 2, items: { type: "string" } },
-          explanation: { type: "string" },
+export function buildAiMultiSourceRelationshipPairJsonSchema(pairIds: string[]): Record<string, unknown> {
+  return {
+    type: "object",
+    properties: {
+      classifications: {
+        type: "array", minItems: pairIds.length, maxItems: pairIds.length,
+        items: {
+          type: "object",
+          properties: {
+            pairId: { type: "string", enum: pairIds },
+            classification: { type: "string", enum: ["conflict", "consistent", "no_relationship", "needs_review"] },
+            explanation: { type: "string", maxLength: 320 },
+          },
+          required: ["pairId", "classification", "explanation"],
+          additionalProperties: false,
         },
-        required: ["kind", "findingIds", "explanation"],
-        additionalProperties: false,
       },
     },
-  },
-  required: ["relationships"],
-  additionalProperties: false,
-};
+    required: ["classifications"],
+    additionalProperties: false,
+  };
+}
 
 const RawMultiSourceFindingSchema = z.object({
   title: z.string().trim().min(1).max(300),
@@ -109,9 +112,15 @@ const RawMultiSourceClauseClassificationSchema = z.object({
 }).strict();
 
 const RawMultiSourceRelationshipSchema = z.object({
-  kind: z.enum(["consistent", "conflict"]),
+  kind: z.enum(["consistent", "conflict", "needs_review"]),
   findingIds: z.array(z.string().trim().min(1).max(100)).length(2),
   explanation: z.string().trim().min(1).max(1000),
+}).strict();
+
+const RawMultiSourceRelationshipPairClassificationSchema = z.object({
+  pairId: z.string().trim().min(1).max(100),
+  classification: z.enum(["conflict", "consistent", "no_relationship", "needs_review"]),
+  explanation: z.string().trim().max(320),
 }).strict();
 
 export const AiRawMultiSourceSourceOutputSchema = z.object({
@@ -123,6 +132,11 @@ export const AiRawMultiSourceRelationshipsOutputSchema = z.object({
   relationships: z.array(RawMultiSourceRelationshipSchema).max(MAX_MULTI_SOURCE_RELATIONSHIPS),
 }).strict();
 export type AiRawMultiSourceRelationshipsOutput = z.infer<typeof AiRawMultiSourceRelationshipsOutputSchema>;
+
+export const AiRawMultiSourceRelationshipPairOutputSchema = z.object({
+  classifications: z.array(RawMultiSourceRelationshipPairClassificationSchema).max(MULTI_SOURCE_RELATIONSHIP_BATCH_SIZE),
+}).strict();
+export type AiRawMultiSourceRelationshipPairOutput = z.infer<typeof AiRawMultiSourceRelationshipPairOutputSchema>;
 
 /**
  * JSON Schema passed to Cloudflare Workers AI JSON Mode for smoke-test responses.
@@ -955,6 +969,21 @@ export function parseRawMultiSourceRelationshipsOutput(envelopePayload: unknown)
       code: "AI_INVALID_RESPONSE",
       statusCode: 502,
       message: "AI model output failed relationship validation.",
+    });
+  }
+  return validated.data;
+}
+
+export function parseRawMultiSourceRelationshipPairOutput(envelopePayload: unknown): AiRawMultiSourceRelationshipPairOutput {
+  const parsedOutput = extractCloudflareModelOutput(envelopePayload);
+  const validated = AiRawMultiSourceRelationshipPairOutputSchema.safeParse(parsedOutput);
+  if (!validated.success) {
+    const issuePaths = validated.error.issues.map((issue) => issue.path.join(".") || "root").join(",");
+    console.error(`[ai] stage=schema_validation target=multi_source_relationship_pairs issues=${issuePaths}`);
+    throw new AiServiceError({
+      code: "AI_INVALID_RESPONSE",
+      statusCode: 502,
+      message: "AI model output failed relationship pair validation.",
     });
   }
   return validated.data;

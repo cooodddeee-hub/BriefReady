@@ -4,6 +4,7 @@ import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { MultiSourceInput } from "../src/components/MultiSourceInput.js";
 import { MultiSourceResults } from "../src/components/MultiSourceResults.js";
+import { LiveWorkspace } from "../src/components/LiveWorkspace.js";
 import {
   addSourceDraft,
   createSourceDraft,
@@ -36,6 +37,23 @@ const validResult = {
 } as const;
 
 describe("multi-source input drafts", () => {
+  it("makes multi-source analysis visible as a distinct Live Workspace capability", () => {
+    const html = renderToStaticMarkup(createElement(LiveWorkspace));
+    assert.match(html, /Analyze Multiple Sources/);
+    assert.match(html, /Bring together client emails, meeting notes and project documents/);
+    assert.match(html, /2–4 text sources/);
+    assert.match(html, /possible conflicts/);
+    assert.match(html, /Preserve<\/span> source attribution and evidence/);
+    assert.match(html, /BriefReady does not choose which source is correct/);
+    assert.match(html, /aria-expanded="false"/);
+    assert.match(html, /Add project sources/);
+    assert.doesNotMatch(html, /Add 2–4 text sources/);
+    assert.match(html, /class="br-workspace-scroll-root space-y-10"/);
+    assert.match(html, /data-workspace-reveal="left"/);
+    assert.match(html, /data-workspace-reveal="right"/);
+    assert.match(html, /data-workspace-reveal="center"/);
+  });
+
   it("starts with two sources, allows a maximum of four, and prevents removing below two", () => {
     let sources = [createSourceDraft("Email", "Text"), createSourceDraft("Notes", "Text")];
     sources = addSourceDraft(sources);
@@ -73,7 +91,9 @@ describe("multi-source input drafts", () => {
     assert.match(html, /Client email/);
     assert.match(html, /Please support payments/);
     assert.match(html, /Meeting notes/);
+    assert.match(html, /Add 2–4 text sources/);
     assert.match(html, /Analyze sources/);
+    assert.match(html, /Add source/);
     assert.match(html, /No content is truncated/);
   });
 });
@@ -103,6 +123,17 @@ describe("multi-source result presentation", () => {
     assert.match(html, /not human-verified results or a claim of semantic completeness/);
     assert.match(html, /AI proposal: requirement/);
     assert.match(html, /source inputs changed/);
+  });
+
+  it("labels needs-review relationship suggestions in plain language", () => {
+    const reviewResult = {
+      ...validResult,
+      relationships: [{ kind: "needs_review", findingIds: ["f1", "f2"], explanation: "Their scope may differ.", requiresHumanReview: true }],
+    };
+    const html = renderToStaticMarkup(createElement(MultiSourceResults, { result: reviewResult as never, isStale: false }));
+    assert.match(html, /AI suggestion: possible requires review/);
+    assert.match(html, /Human review required/);
+    assert.doesNotMatch(html, /needs_review/);
   });
 
   it("shows the caution warning when no findings were returned and does not imply the source had none", () => {

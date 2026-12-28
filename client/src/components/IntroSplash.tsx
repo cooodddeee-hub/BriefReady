@@ -135,14 +135,11 @@ export function IntroSplash({ forceVisible = false }: IntroSplashProps) {
 
       {/* Main center stage */}
       <div className="relative z-10 flex w-full max-w-xl flex-col items-center text-center">
-        {/* Hackathon welcome & team badges */}
+        {/* Product identity */}
         <div className="flex flex-wrap items-center justify-center gap-2.5">
           <span className="inline-flex items-center gap-2 rounded-full border border-[#D66A3A]/40 bg-[#FFFCF5]/85 px-3.5 py-1 text-xs font-semibold tracking-wide text-[#22251F] shadow-lg shadow-[#D66A3A]/10 backdrop-blur-md">
             <span className="h-1.5 w-1.5 rounded-full bg-[#B8C5A2]" />
-            Welcome to CodeAstra India 2026
-          </span>
-          <span className="inline-flex items-center gap-1.5 rounded-full border border-[#D5CFC1] bg-[#F3EFE6]/85 px-3 py-1 text-xs font-medium text-[#53594F] backdrop-blur-md">
-            Built by <span className="font-semibold text-[#22251F]">Team S8UL</span>
+            Evidence-backed project planning
           </span>
         </div>
 

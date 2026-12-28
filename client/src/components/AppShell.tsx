@@ -9,7 +9,7 @@ import {
 } from "./Icons";
 
 export type ApiHealthState = "idle" | "checking" | "online" | "offline";
-export type NavSectionId = "workspace" | "analysis" | "features";
+export type NavSectionId = "workspace" | "analysis" | "readiness" | "features";
 
 interface NavItem {
   id: NavSectionId;
@@ -21,6 +21,7 @@ interface NavItem {
 const NAV_ITEMS: NavItem[] = [
   { id: "workspace", label: "Request", href: "#workspace", icon: (props) => <SparklesIcon {...props} /> },
   { id: "analysis", label: "Findings", href: "#analysis", icon: (props) => <ClipboardListIcon {...props} /> },
+  { id: "readiness", label: "Readiness", href: "#project-readiness", icon: (props) => <ClipboardListIcon {...props} /> },
   { id: "features", label: "How it works", href: "#features", icon: (props) => <LayersIcon {...props} /> },
 ];
 
@@ -211,7 +212,7 @@ export function AppShell({
             </div>
             {navigation(true)}
             <div className="mt-8 border-t border-[#D5CFC1] pt-4 text-xs leading-relaxed text-[#53594F]">
-              <p className="font-semibold text-[#22251F]">Team S8UL</p>
+              <p className="font-semibold text-[#22251F]">BriefReady</p>
               <p className="mt-1">Turn unclear requests into clear project plans.</p>
             </div>
           </aside>

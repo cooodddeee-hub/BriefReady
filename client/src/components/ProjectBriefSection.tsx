@@ -385,6 +385,7 @@ export function ProjectBriefSection({
   return (
     <section
       aria-labelledby="project-brief-heading"
+      data-tour="project-brief-entry"
       className="brief-surface flex flex-col rounded-2xl p-5 sm:p-6"
       aria-busy={isGenerating || isExportingAny}
     >
@@ -418,7 +419,10 @@ export function ProjectBriefSection({
           </span>
         </div>
 
-        <div className="flex flex-wrap items-center gap-2">
+        <div
+          className="flex flex-wrap items-center gap-2"
+          data-tour={editedBrief ? "brief-export-controls" : undefined}
+        >
           {editedBrief && (
             <>
               <button
@@ -645,7 +649,7 @@ export function ProjectBriefSection({
             )}
 
             {/* Document Metadata & Title / Overview */}
-            <div className="space-y-4 border-b border-[#D5CFC1] pb-5">
+            <div className="space-y-4 border-b border-[#D5CFC1] pb-5" data-tour="project-brief">
               <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-[#53594F]">
                 <span>
                   Generated: {editedBrief.generatedDate.slice(0, 10)}

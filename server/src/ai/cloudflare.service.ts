@@ -11,6 +11,7 @@ import type {
   MultiSourceAnalyzeRequest,
   MultiSourceAnalyzeResponse,
 } from "@briefready/shared";
+import type { AiRawMultiSourceRelationshipPairOutput, AiRawMultiSourceRelationshipsOutput } from "./ai.schema.js";
 import { env } from "../config/env.js";
 import {
   buildAiSmokeTestMessages,
@@ -18,20 +19,20 @@ import {
   buildProjectBriefMessages,
   buildQuestionAnswerResolutionMessages,
   buildRequirementAnalysisMessages,
-  buildMultiSourceRelationshipsMessages,
+  buildMultiSourceRelationshipPairMessages,
   buildMultiSourceSourceMessages,
 } from "./ai.prompts.js";
 import {
   AI_ANALYSIS_JSON_SCHEMA,
-  AI_MULTI_SOURCE_RELATIONSHIPS_JSON_SCHEMA,
   buildAiMultiSourceSourceJsonSchema,
+  buildAiMultiSourceRelationshipPairJsonSchema,
   AI_BRIEF_JSON_SCHEMA,
   AI_TEST_RESPONSE_JSON_SCHEMA,
   buildQuestionsJsonSchema,
   buildQuestionResolutionJsonSchema,
   parseAiTestResponse,
   parseRawAnalysisOutput,
-  parseRawMultiSourceRelationshipsOutput,
+  parseRawMultiSourceRelationshipPairOutput,
   parseRawMultiSourceSourceOutput,
   parseRawBriefOutput,
   parseRawQuestionsOutput,
@@ -53,6 +54,11 @@ import { verifyAnalysisRequirements } from "./evidence.verifier.js";
 import { getSourceClassificationIdIssue, guardMultiSourceAnalysis } from "./multi-source.guard.js";
 import { normalizeAndValidateQuestions } from "./questions.guard.js";
 import { getQuestionResolutionRequestIssue, guardQuestionResolution } from "./question-resolution.guard.js";
+import {
+  chunkMultiSourceRelationshipPairs,
+  generateMultiSourceRelationshipPairs,
+  MAX_MULTI_SOURCE_RELATIONSHIP_PAIRS,
+} from "./multi-source.relationships.js";
 
 const CLOUDFLARE_API_BASE = "https://api.cloudflare.com/client/v4";
 const DEFAULT_RETRY_DELAY_MS = 250;
@@ -80,6 +86,31 @@ function isMissingOrPlaceholder(value: string | undefined): boolean {
   }
   const trimmed = value.trim();
   return trimmed.length === 0 || PLACEHOLDER_CREDENTIALS.has(trimmed);
+}
+
+function getRelationshipPairClassificationIssue(
+  expectedPairIds: readonly string[],
+  output: AiRawMultiSourceRelationshipPairOutput,
+): string | null {
+  const expected = new Set(expectedPairIds);
+  const seen = new Set<string>();
+  for (const row of output.classifications) {
+    if (!expected.has(row.pairId)) return "unknown_pair_id";
+    if (seen.has(row.pairId)) return "duplicate_pair_id";
+    seen.add(row.pairId);
+    if (row.classification !== "no_relationship" && !row.explanation.trim()) return "missing_explanation";
+  }
+  if (seen.size !== expected.size) return "missing_pair_id";
+  return null;
+}
+
+function invalidRelationshipPairOutput(): AiServiceError {
+  return new AiServiceError({
+    code: "AI_INVALID_RESPONSE",
+    statusCode: 502,
+    message: "AI model output failed relationship pair validation.",
+    retryable: false,
+  });
 }
 
 function isValidModelIdentifier(model: string): boolean {
@@ -391,24 +422,87 @@ export class CloudflareAiService implements AiService {
       return baseAnalysis;
     }
 
-    const relationships = await this.runJsonPrompt({
-      operation: "compare_source_findings",
-      messages: buildMultiSourceRelationshipsMessages(
-        input.sources.map((source, index) => ({ sourceId: `source-${index + 1}`, label: source.label })),
-        serverFindings,
-      ),
-      responseFormat: { type: "json_schema", json_schema: AI_MULTI_SOURCE_RELATIONSHIPS_JSON_SCHEMA },
-      maxTokens: Math.min(this.config.maxTokens ?? DEFAULT_MAX_TOKENS, 1024),
-      timeoutMs: this.resolveOperationTimeoutMs(),
-      parseEnvelope: parseRawMultiSourceRelationshipsOutput,
-    });
+    let candidatePairs;
+    try {
+      candidatePairs = generateMultiSourceRelationshipPairs(serverFindings);
+    } catch (error) {
+      if (!(error instanceof Error) || error.name !== "RelationshipPairLimitError") throw error;
+      console.warn(`[ai] event=relationship_stage outcome=failed reason=pair_limit_exceeded maxPairs=${MAX_MULTI_SOURCE_RELATIONSHIP_PAIRS}`);
+      throw new AiServiceError({
+        code: "AI_BAD_REQUEST",
+        statusCode: 400,
+        message: `This analysis would require more than ${MAX_MULTI_SOURCE_RELATIONSHIP_PAIRS} cross-source comparisons. Split the sources into smaller analyses.`,
+        retryable: false,
+      });
+    }
+    const batches = chunkMultiSourceRelationshipPairs(candidatePairs);
+    console.info(`[ai] event=relationship_stage outcome=started findingCount=${serverFindings.length} pairCount=${candidatePairs.length} batchCount=${batches.length}`);
+
+    const acceptedRelationships: AiRawMultiSourceRelationshipsOutput["relationships"] = [];
+    let parsedClassificationCount = 0;
+    for (const [batchOffset, batch] of batches.entries()) {
+      let relationshipDiagnostics: (CloudflareResponseDiagnostics & { providerHttpStatus: number; requestId: string }) | undefined;
+      const output = await this.runJsonPrompt({
+        operation: "compare_source_findings",
+        messages: buildMultiSourceRelationshipPairMessages(batch),
+        responseFormat: {
+          type: "json_schema",
+          json_schema: buildAiMultiSourceRelationshipPairJsonSchema(batch.map((pair) => pair.pairId)),
+        },
+        maxTokens: Math.min(this.config.maxTokens ?? DEFAULT_MAX_TOKENS, 1024),
+        timeoutMs: this.resolveOperationTimeoutMs(),
+        parseEnvelope: parseRawMultiSourceRelationshipPairOutput,
+        captureProviderDiagnostics: (envelopePayload, providerHttpStatus, requestId) => {
+          relationshipDiagnostics = {
+            ...getCloudflareResponseDiagnostics(envelopePayload),
+            providerHttpStatus,
+            requestId,
+          };
+        },
+      });
+      const validationIssue = getRelationshipPairClassificationIssue(batch.map((pair) => pair.pairId), output);
+      if (validationIssue) {
+        console.warn(`[ai] event=relationship_batch_validation_failed batchIndex=${batchOffset + 1} outcome=${validationIssue} expectedCount=${batch.length} returnedCount=${output.classifications.length}`);
+        throw invalidRelationshipPairOutput();
+      }
+      parsedClassificationCount += output.classifications.length;
+      const pairById = new Map(batch.map((pair) => [pair.pairId, pair]));
+      for (const classification of output.classifications) {
+        if (classification.classification === "no_relationship") continue;
+        const pair = pairById.get(classification.pairId);
+        if (!pair) throw invalidRelationshipPairOutput();
+        acceptedRelationships.push({
+          kind: classification.classification,
+          findingIds: pair.findingIds,
+          explanation: classification.explanation,
+        });
+      }
+      const metadata = relationshipDiagnostics;
+      const diagnosticFields = metadata
+        ? [
+            `requestId=${metadata.requestId}`,
+            `providerHttpStatus=${metadata.providerHttpStatus}`,
+            `providerSuccess=${metadata.providerSuccess}`,
+            `errorsEmpty=${metadata.errorsEmpty}`,
+            `responsePath=${metadata.responsePath}`,
+            `responseType=${metadata.responseType}`,
+            ...(metadata.usage?.promptTokens !== undefined ? [`promptTokens=${metadata.usage.promptTokens}`] : []),
+            ...(metadata.usage?.completionTokens !== undefined ? [`completionTokens=${metadata.usage.completionTokens}`] : []),
+            ...(metadata.usage?.totalTokens !== undefined ? [`totalTokens=${metadata.usage.totalTokens}`] : []),
+            ...(metadata.completionMetadata ? [`completionMetadata=${metadata.completionMetadata}`] : []),
+          ]
+        : [];
+      console.info(`[ai] event=relationship_batch outcome=completed batchIndex=${batchOffset + 1} batchCount=${batches.length} pairCount=${batch.length} parsedClassificationCount=${output.classifications.length} ${diagnosticFields.join(" ")}`.trim());
+    }
+
+    const relationships: AiRawMultiSourceRelationshipsOutput = { relationships: acceptedRelationships };
     if (relationships.relationships.length === 0) {
-      console.info("[ai] event=relationship_stage outcome=completed validRelationshipCount=0");
+      console.info(`[ai] event=relationship_stage outcome=completed pairCount=${candidatePairs.length} parsedClassificationCount=${parsedClassificationCount} parsedRelationshipCount=0 validRelationshipCount=0`);
       return baseAnalysis;
     }
 
     const analysis = guardMultiSourceAnalysis(input, extractions, relationships, this.config.model.trim());
-    console.info(`[ai] event=relationship_stage outcome=completed validRelationshipCount=${analysis.relationships.length}`);
+    console.info(`[ai] event=relationship_stage outcome=completed pairCount=${candidatePairs.length} parsedClassificationCount=${parsedClassificationCount} parsedRelationshipCount=${relationships.relationships.length} validRelationshipCount=${analysis.relationships.length}`);
     return analysis;
   }
 

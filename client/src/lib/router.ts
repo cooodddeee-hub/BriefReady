@@ -1,4 +1,5 @@
-export type AppRoute = "/" | "/demo" | "/workspace" | "not-found";
+export type AppRoute = "/" | "/workspace" | "not-found";
+export type NavigationPath = "/" | "/workspace" | "/workspace?tour=start";
 
 export interface HistoryNavigationHost {
   location: Pick<Location, "pathname">;
@@ -10,14 +11,15 @@ export interface HistoryNavigationHost {
 
 export function routeFromPathname(pathname: string): AppRoute {
   const normalized = pathname.length > 1 ? pathname.replace(/\/+$/, "") : pathname;
-  if (normalized === "/" || normalized === "/demo" || normalized === "/workspace") {
+  if (normalized === "/demo") return "/workspace";
+  if (normalized === "/" || normalized === "/workspace") {
     return normalized;
   }
   return "not-found";
 }
 
 export function navigateTo(
-  path: "/" | "/demo" | "/workspace",
+  path: NavigationPath,
   host: HistoryNavigationHost = window,
 ): void {
   if (host.location.pathname === path) return;

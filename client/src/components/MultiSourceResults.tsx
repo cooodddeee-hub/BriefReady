@@ -15,7 +15,7 @@ function FindingCard({ finding }: { finding: MultiSourceFinding }) {
   const classificationLabel = finding.proposedClassification;
 
   return (
-    <article className="rounded-xl border border-[#D5CFC1] bg-[#FFFCF5] p-4 shadow-[0_3px_8px_rgba(34,37,31,0.06)]">
+    <article id={`multi-finding-${finding.id}`} tabIndex={-1} className="rounded-xl border border-[#D5CFC1] bg-[#FFFCF5] p-4 shadow-[0_3px_8px_rgba(34,37,31,0.06)]">
       <div className="flex flex-wrap items-start justify-between gap-2">
         <div>
           <h4 className="text-sm font-semibold text-[#22251F]">{finding.title}</h4>
@@ -46,6 +46,12 @@ function FindingCard({ finding }: { finding: MultiSourceFinding }) {
     </article>
   );
 }
+
+const relationshipKindLabel = {
+  conflict: "conflict",
+  consistent: "consistent",
+  needs_review: "requires review",
+} as const;
 
 export function MultiSourceResults({ result, isStale }: MultiSourceResultsProps) {
   const findingById = new Map(result.findings.map((finding) => [finding.id, finding]));
@@ -103,7 +109,7 @@ export function MultiSourceResults({ result, isStale }: MultiSourceResultsProps)
         })}
       </div>
 
-      <section aria-labelledby="relationship-suggestions-heading" className="brief-surface rounded-2xl p-5 sm:p-7">
+      <section data-tour="cross-source-relationships" aria-labelledby="relationship-suggestions-heading" className="brief-surface rounded-2xl p-5 sm:p-7">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div><p className="text-[11px] font-semibold uppercase tracking-[0.16em] text-[#53664A]">Compare across sources</p><h3 id="relationship-suggestions-heading" className="mt-1 text-lg font-semibold text-[#22251F]">Relationship suggestions</h3></div>
           <span className="rounded-full border border-[#D99B78] bg-[#F5E5D9] px-3 py-1 text-xs font-semibold text-[#77391F]">Suggestions only · human review required</span>
@@ -117,7 +123,7 @@ export function MultiSourceResults({ result, isStale }: MultiSourceResultsProps)
               const leftSource = result.sources.find((source) => source.sourceId === left?.sourceId);
               const rightSource = result.sources.find((source) => source.sourceId === right?.sourceId);
               return <li key={`${relationship.findingIds.join(":")}-${index}`} className="rounded-xl border border-[#D5CFC1] bg-[#FFFCF5] p-4">
-                <div className="flex flex-wrap gap-2"><span className="rounded-full border border-[#D5CFC1] bg-[#F3EFE6] px-2.5 py-1 text-xs font-semibold capitalize">AI suggestion: possible {relationship.kind}</span><span className="rounded-full border border-[#D99B78] bg-[#F5E5D9] px-2.5 py-1 text-xs font-semibold text-[#77391F]">Human review required</span></div>
+                <div className="flex flex-wrap gap-2"><span className="rounded-full border border-[#D5CFC1] bg-[#F3EFE6] px-2.5 py-1 text-xs font-semibold capitalize">AI suggestion: possible {relationshipKindLabel[relationship.kind]}</span><span className="rounded-full border border-[#D99B78] bg-[#F5E5D9] px-2.5 py-1 text-xs font-semibold text-[#77391F]">Human review required</span></div>
                 <div className="mt-3 grid gap-2 sm:grid-cols-2"><p className="rounded-lg bg-[#F7F3EA] p-2.5 text-xs text-[#363B33]"><span className="font-semibold">{leftSource?.label ?? "Source"}:</span> {left?.title ?? relationship.findingIds[0]}</p><p className="rounded-lg bg-[#F7F3EA] p-2.5 text-xs text-[#363B33]"><span className="font-semibold">{rightSource?.label ?? "Source"}:</span> {right?.title ?? relationship.findingIds[1]}</p></div>
                 <p className="mt-3 text-sm leading-relaxed text-[#4C5148]">{relationship.explanation}</p>
               </li>;

@@ -1,7 +1,6 @@
 import { useEffect, useState, type ComponentType, type MouseEvent } from "react";
 import { LiveWorkspace } from "./components/LiveWorkspace";
 import { LandingPage } from "./components/LandingPage";
-import { GuidedDemoPage } from "./components/GuidedDemoPage";
 import {
   navigateTo,
   routeFromPathname,
@@ -13,12 +12,11 @@ export { isAnalysisStale, StaleAnalysisNotice } from "./components/LiveWorkspace
 
 const ROUTE_LINKS = [
   { path: "/" as const, label: "Home" },
-  { path: "/demo" as const, label: "Guided Demo" },
   { path: "/workspace" as const, label: "Live Workspace" },
 ];
 
 function RouteNavigation({ currentRoute }: { currentRoute: AppRoute }) {
-  function handleClick(event: MouseEvent<HTMLAnchorElement>, path: "/" | "/demo" | "/workspace") {
+  function handleClick(event: MouseEvent<HTMLAnchorElement>, path: "/" | "/workspace") {
     if (
       event.defaultPrevented ||
       event.button !== 0 ||
@@ -65,10 +63,6 @@ export function RoutePage({
 
   if (route === "/") {
     return <LandingPage />;
-  }
-
-  if (route === "/demo") {
-    return <GuidedDemoPage />;
   }
 
   if (route === "/workspace") {

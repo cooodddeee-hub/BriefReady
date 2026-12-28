@@ -1,0 +1,39 @@
+.br-tour-trigger { box-shadow: 0 2px 7px rgba(34, 37, 31, 0.07); }
+.br-tour-layer { position: fixed; z-index: 70; inset: 0; }
+.br-tour-mask { position: fixed; z-index: 70; inset: 0; width: 100vw; height: 100dvh; pointer-events: auto; }
+.br-tour-spotlight { position: fixed; z-index: 71; border: 1px solid rgba(246, 250, 252, 0.95); border-radius: 12px; box-shadow: 0 0 0 1px rgba(73, 111, 139, 0.75), 0 0 22px rgba(104, 151, 184, 0.25); pointer-events: none; }
+.br-tour-card { position: fixed; z-index: 72; width: min(28rem, calc(100vw - 2rem)); max-height: calc(100dvh - 2rem); overflow: auto; border: 1px solid #e1e5e8; border-radius: 16px; background: #fff; color: #20272d; box-shadow: 0 24px 64px rgba(9, 15, 20, 0.25), 0 3px 10px rgba(9, 15, 20, 0.12); }
+.br-tour-card-inner { padding: 1.2rem 1.25rem 1.1rem; }
+.br-tour-card-header { display: flex; align-items: center; justify-content: space-between; gap: 1rem; }
+.br-tour-step-chip { display: inline-flex; min-height: 28px; align-items: center; border-radius: 999px; background: #eaf0f4; padding: 0.25rem 0.65rem; color: #365c78; font-size: 0.7rem; font-weight: 750; letter-spacing: 0.1em; }
+.br-tour-close { display: inline-flex; width: 44px; height: 44px; align-items: center; justify-content: center; border: 1px solid #d8dfe4; border-radius: 10px; background: #fff; color: #3c4850; font-size: 1.55rem; line-height: 1; cursor: pointer; }
+.br-tour-close:hover { background: #f4f7f8; border-color: #aebbc5; }
+.br-tour-heading { margin: 0.95rem 0 0; color: #1f2c35; font-family: Georgia, "Iowan Old Style", "Palatino Linotype", serif; font-size: clamp(1.55rem, 3vw, 1.9rem); font-weight: 500; letter-spacing: -0.035em; line-height: 1.15; }
+.br-tour-heading:focus { outline: none; }
+.br-tour-description { margin: 0.7rem 0 0; color: #44515a; font-size: 0.92rem; line-height: 1.65; }
+.br-tour-unavailable, .br-tour-context { margin: 0.8rem 0 0; border-left: 3px solid #7a96aa; border-radius: 0 8px 8px 0; background: #f1f5f7; padding: 0.65rem 0.75rem; color: #354f61; font-size: 0.82rem; line-height: 1.55; }
+.br-tour-progress { display: flex; align-items: center; justify-content: center; gap: 0.58rem; margin: 1.2rem 0 0.95rem; }
+.br-tour-progress-dot { width: 11px; height: 11px; flex: 0 0 auto; border: 0; border-radius: 999px; background: #cbd3d9; padding: 0; cursor: pointer; transition: width 180ms ease, background 180ms ease, transform 180ms ease; }
+.br-tour-progress-dot:hover { transform: scale(1.18); background: #8da5b6; }
+.br-tour-progress-dot.is-complete { background: #8ea4b3; }
+.br-tour-progress-dot.is-current { width: 27px; background: #416987; }
+.br-tour-actions { display: flex; align-items: center; justify-content: space-between; gap: 0.75rem; border-top: 1px solid #e6eaed; padding-top: 0.9rem; }
+.br-tour-previous, .br-tour-next { display: inline-flex; min-width: 92px; min-height: 44px; align-items: center; justify-content: center; border: 1px solid #cfd8de; border-radius: 10px; background: #fff; padding: 0.65rem 1rem; color: #334653; font-size: 0.86rem; font-weight: 650; cursor: pointer; transition: background 160ms ease, border-color 160ms ease, transform 160ms ease; }
+.br-tour-previous:hover:not(:disabled) { background: #f2f5f7; border-color: #9cafbd; }
+.br-tour-previous:disabled { color: #89939a; cursor: not-allowed; }
+.br-tour-next { border-color: #365c78; background: #365c78; color: #fff; }
+.br-tour-next:hover { border-color: #294b64; background: #294b64; transform: translateY(-1px); }
+.br-tour-trigger:focus-visible, .br-tour-close:focus-visible, .br-tour-progress-dot:focus-visible, .br-tour-previous:focus-visible, .br-tour-next:focus-visible { outline: 3px solid #365c78; outline-offset: 3px; }
+.br-tour-sr-status { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0, 0, 0, 0); white-space: nowrap; clip-path: inset(50%); }
+
+@media (max-width: 640px) {
+  .br-tour-card { max-height: min(62dvh, 34rem); }
+  .br-tour-card-inner { padding: 1rem; }
+  .br-tour-heading { font-size: 1.55rem; }
+  .br-tour-description { font-size: 0.88rem; }
+  .br-tour-progress { gap: 0.47rem; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .br-tour-progress-dot, .br-tour-previous, .br-tour-next, .br-tour-close { transition: none; }
+}

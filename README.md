@@ -2,13 +2,11 @@
 
 **Turn Unclear Requests Into Clear Project Plans.**
 
-[![Event](https://img.shields.io/badge/Hackathon-CodeAstra_India_2026-7657F6)](#acknowledgements-and-ai-disclosure)
-[![Team](https://img.shields.io/badge/Team-S8UL-27C6D9)](#team-contributions)
 [![Node.js](https://img.shields.io/badge/Node.js-%3E%3D20.0.0-339933)](#prerequisites)
 [![React](https://img.shields.io/badge/Frontend-React_19_+_Vite_6-61DAFB)](#technology-stack)
 [![AI Model](https://img.shields.io/badge/Workers_AI-Llama_3.3_70B-F38020)](#architecture)
 
-An evidence-backed AI workspace built by **Team S8UL** for **CodeAstra India 2026** that turns unstructured client emails, chat transcripts, and discovery notes into verified requirement analyses, prioritized clarification questions, and editable, exportable project briefs.
+BriefReady is an evidence-backed AI workspace that turns unstructured client emails, chat transcripts, and discovery notes into requirement analyses, clarification questions, and editable, exportable project briefs.
 
 - **Live Application:** [https://briefready-iota.vercel.app/](https://briefready-iota.vercel.app/)
 - **GitHub Repository:** [https://github.com/cooodddeee-hub/BriefReady](https://github.com/cooodddeee-hub/BriefReady)
@@ -28,7 +26,6 @@ An evidence-backed AI workspace built by **Team S8UL** for **CodeAstra India 202
 - [Deployment](#deployment)
 - [Security and Reliability](#security-and-reliability)
 - [Limitations](#limitations)
-- [Team Contributions](#team-contributions)
 - [Acknowledgements and AI Disclosure](#acknowledgements-and-ai-disclosure)
 
 ---
@@ -273,17 +270,7 @@ Implemented safeguards in [`server/src/`](./server/src/):
 
 ---
 
-## Team Contributions
-
-**Team S8UL — CodeAstra India 2026**
-
-- **Raj:** Project leadership, full-stack development, AI integration, UI/UX, deployment and testing.
-- **Harsh:** Team member, S8UL.
-
----
-
 ## Acknowledgements and AI Disclosure
 
 - **AI Inference Disclosure:** BriefReady uses **Cloudflare Workers AI** running Meta's **`@cf/meta/llama-3.3-70b-instruct-fp8-fast`** model to extract structured project requirements, clarification questions, and draft brief content from user-supplied text. All AI-generated claims remain subject to deterministic backend quote checks and user editing prior to export.
 - **Third-Party Open-Source Libraries & Assets:** Built with [React](https://react.dev/), [Vite](https://vite.dev/), [Tailwind CSS](https://tailwindcss.com/), [Express](https://expressjs.com/), [Zod](https://zod.dev/), [PDFKit](https://pdfkit.org/), [docx](https://docx.js.org/), and [Google Noto Fonts](https://github.com/notofonts/noto-fonts) (licensed under the **SIL Open Font License, Version 1.1**; see [`server/assets/fonts/OFL-LICENSE.txt`](./server/assets/fonts/OFL-LICENSE.txt)).
-- **Hackathon Attribution:** Created by **Team S8UL** as an independent project for **CodeAstra India 2026**. Reference to the hackathon denotes participation only and does not imply official sponsorship or endorsement by the event organizers.

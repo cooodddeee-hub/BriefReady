@@ -44,21 +44,21 @@ export function MultiSourceInput({
   return (
     <section
       aria-labelledby="multi-source-heading"
-      className="brief-surface rounded-2xl p-5 sm:p-7"
+      className="brief-surface rounded-2xl border border-[#D5CFC1] p-5 shadow-sm sm:p-7"
       aria-busy={isLoading}
     >
       <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
         <div>
-          <p className="text-[11px] font-semibold uppercase tracking-[0.16em] text-[#53664A]">Compare project sources</p>
-          <h2 id="multi-source-heading" className="br-editorial-heading mt-1 text-xl text-[#22251F] sm:text-2xl">Bring the project story together</h2>
-          <p className="mt-1 max-w-2xl text-sm leading-relaxed text-[#53594F]">Add 2–4 emails, notes, or documents as separate text sources. BriefReady will keep each finding tied to its source and suggest possible relationships for your review.</p>
+          <p className="text-xs font-bold uppercase tracking-[0.14em] text-[#8A4B31]">Source inputs</p>
+          <h2 id="multi-source-heading" className="br-editorial-heading mt-1 text-xl text-[#22251F] sm:text-2xl">Add 2–4 text sources</h2>
+          <p className="mt-1 max-w-2xl text-sm leading-relaxed text-[#53594F]">Give each email, meeting note, or project document its own label and text. Findings stay connected to their original source; possible conflicts are suggestions for human review.</p>
         </div>
         <button
           type="button"
           onClick={() => onSourcesChange(addSourceDraft(sources))}
           disabled={!canAdd}
-          className="inline-flex min-h-10 items-center justify-center gap-2 self-start rounded-xl border border-[#D5CFC1] bg-[#F3EFE6] px-3.5 py-2 text-sm font-semibold text-[#4C5148] hover:border-[#A54827]/50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#A54827] disabled:cursor-not-allowed disabled:opacity-50"
-        ><PlusIcon className="h-4 w-4" />Add source <span className="text-xs font-normal">({sources.length}/{SOURCE_INPUT_LIMITS.maxSources})</span></button>
+          className="inline-flex min-h-11 items-center justify-center gap-2 self-start rounded-xl border border-[#A54827]/50 bg-[#FFF9F2] px-4 py-2.5 text-sm font-semibold text-[#77391F] shadow-sm transition hover:border-[#A54827] hover:bg-[#F8EBDD] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#A54827] disabled:cursor-not-allowed disabled:opacity-50"
+        ><PlusIcon className="h-4 w-4" />Add source <span className="rounded-full bg-[#F3EFE6] px-2 py-0.5 text-xs font-semibold">{sources.length}/{SOURCE_INPUT_LIMITS.maxSources}</span></button>
       </div>
 
       <div className="mt-5 grid gap-4 lg:grid-cols-2">
@@ -67,18 +67,21 @@ export function MultiSourceInput({
           const textError = sourceIssue(index, "text");
           const textLength = codePointLength(source.text);
           return (
-            <article key={source.draftId} className="brief-card-3d min-w-0 rounded-xl border border-[#D5CFC1] bg-[#FFFCF5] p-4 sm:p-5">
+            <article key={source.draftId} className="brief-card-3d min-w-0 rounded-xl border border-[#CFC5B3] bg-[#FFFCF5] p-4 sm:p-5">
               <div className="flex items-start justify-between gap-3">
-                <h3 className="text-sm font-semibold text-[#22251F]">Source {index + 1}</h3>
+                <div>
+                  <p className="text-xs font-semibold uppercase tracking-[0.12em] text-[#8A4B31]">Text source {index + 1}</p>
+                  <h3 className="mt-0.5 text-base font-semibold text-[#22251F]">{source.label.trim() || `Untitled source ${index + 1}`}</h3>
+                </div>
                 <button
                   type="button"
                   onClick={() => onSourcesChange(removeSourceDraft(sources, source.draftId))}
                   disabled={sources.length <= 2}
                   aria-label={`Remove source ${index + 1}`}
-                  className="inline-flex min-h-9 min-w-9 items-center justify-center rounded-lg border border-[#D5CFC1] text-[#53594F] hover:border-[#A54827]/50 hover:text-[#77391F] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#A54827] disabled:cursor-not-allowed disabled:opacity-40"
+                  className="inline-flex min-h-11 min-w-11 items-center justify-center rounded-lg border border-[#D5CFC1] bg-white text-[#53594F] transition hover:border-[#A54827]/60 hover:bg-[#F8EBDD] hover:text-[#77391F] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#A54827] disabled:cursor-not-allowed disabled:opacity-40"
                 ><TrashIcon className="h-4 w-4" /></button>
               </div>
-              <label htmlFor={`${source.draftId}-label`} className="mt-3 block text-xs font-semibold text-[#4C5148]">Source label</label>
+              <label htmlFor={`${source.draftId}-label`} className="mt-4 block text-sm font-semibold text-[#353A32]">Source label</label>
               <input
                 id={`${source.draftId}-label`}
                 value={source.label}
@@ -92,7 +95,7 @@ export function MultiSourceInput({
                 {labelError ? <span id={`${source.draftId}-label-error`} role="alert" className="text-[#8F3D35]">{labelError}</span> : <span id={`${source.draftId}-label-count`}>Labels identify the submitted source.</span>}
                 <span className="shrink-0">{codePointLength(source.label)} / {SOURCE_INPUT_LIMITS.maxLabelLength}</span>
               </div>
-              <label htmlFor={`${source.draftId}-text`} className="mt-4 block text-xs font-semibold text-[#4C5148]">Source text</label>
+              <label htmlFor={`${source.draftId}-text`} className="mt-4 block text-sm font-semibold text-[#353A32]">Source text</label>
               <textarea
                 id={`${source.draftId}-text`}
                 rows={7}
@@ -116,7 +119,7 @@ export function MultiSourceInput({
         <p className={`text-xs tabular-nums ${validation.aggregateTextLength > SOURCE_INPUT_LIMITS.maxAggregateTextLength ? "font-semibold text-[#8F3D35]" : "text-[#53594F]"}`}>
           Combined text: {validation.aggregateTextLength.toLocaleString()} / {SOURCE_INPUT_LIMITS.maxAggregateTextLength.toLocaleString()} characters (Unicode code points)
         </p>
-        <button type="button" onClick={submit} disabled={isLoading || !validation.parsed.success} className="br-primary-button inline-flex min-h-11 items-center justify-center gap-2 rounded-xl px-5 py-2.5 text-sm font-semibold focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#A54827] disabled:cursor-not-allowed disabled:opacity-50">
+        <button type="button" onClick={submit} disabled={isLoading || !validation.parsed.success} className="br-primary-button inline-flex min-h-12 w-full items-center justify-center gap-2 rounded-xl px-5 py-3 text-base font-semibold focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#A54827] disabled:cursor-not-allowed disabled:opacity-50 sm:w-auto">
           {isLoading ? <><LoaderIcon className="h-4 w-4 motion-safe:animate-spin" />Analyzing sources…</> : <>Analyze sources <ArrowRightIcon className="h-4 w-4" /></>}
         </button>
       </div>
